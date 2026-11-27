@@ -125,7 +125,7 @@ export function Menu({ menu }: { menu: PublicMenu }) {
     <div className={`t-${template}`} style={vars as React.CSSProperties}>
       <header className="hero">
         {logo && !logoBad ? <img className="logo" src={`/api/public/media/${logo}`} alt={menu.restaurant} width={104} height={104} onError={() => setLogoBad(true)} /> : <div className="logo mono" aria-hidden="true">{menu.restaurant.trim().slice(0, 1)}</div>}
-        <p className="eyebrow">MENU</p>
+        <p className="eyebrow">منو</p>
         <h1 className="title">{menu.restaurant}</h1>
         <p className="branch">شعبهٔ {menu.branch}</p>
         {tagline && <p className="tagline">{tagline}</p>}
@@ -143,7 +143,7 @@ export function Menu({ menu }: { menu: PublicMenu }) {
         {searching && <div className="search"><input autoFocus type="search" inputMode="search" placeholder="جستجو در منو…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="جستجو در منو" /></div>}
       </nav>
       <main>
-        {shown.length === 0 && <p className="empty">موردی پیدا نشد</p>}
+        {shown.length === 0 && <p className="empty">{query ? 'موردی پیدا نشد' : 'منوی این شعبه هنوز آماده نشده است'}</p>}
         {shown.map((c: Cat) => {
           const gallery = template === 'ivory' && showImages;
           const withImg = c.items.filter((i) => i.image), rest = c.items.filter((i) => !i.image);

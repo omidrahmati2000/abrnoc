@@ -19,7 +19,7 @@
 - **نقشهٔ راه:** `docs/ROADMAP.md`؛ ترتیب با بازخورد مشتری تغییر می‌کند.
 
 ## شواهد
-- ۱۸۲ آزمون API روی PostgreSQL واقعی (RLS)، همه سبز.
+- ۱۸۵ آزمون API روی PostgreSQL واقعی (RLS)، همه سبز.
 - ۲۶ آزمون مرورگر (Playwright)، همه سبز.
 - خروجی اجراها: `docs/evidence/`. گزارش ۶ دور بازبینی Codex: `docs/reviews/`.
 

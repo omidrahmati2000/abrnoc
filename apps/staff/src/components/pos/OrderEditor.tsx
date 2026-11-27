@@ -74,7 +74,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
   const transition = (line: OrderLine, action: LineAction, reason?: string) => act(() => api(`/order-lines/${line.id}/transition`, { body: { action, reason } }));
 
   function cancelLine(line: OrderLine) {
-    const started = line.status === 'preparing' || line.status === 'ready';
+    const started = line.status === 'preparing' || line.status === 'ready' || line.status === 'served';
     if (started && !can('order.cancel.started')) { toastError(new HttpError(403, { code: 'forbidden', message: 'این قلم در حال پخت است؛ لغو برای نقش شما مجاز نیست' })); return; }
     if (line.status === 'new') { transition(line, 'cancel'); return; }
     let reason = '';
@@ -176,7 +176,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
                   </Group>
                 ) : <Text fw={700}>×{formatNumber(l.qty)}</Text>}
                 {open && canServe && l.status === 'ready' && !l.pending && <Button size="compact-sm" color="green" variant="light" disabled={busy} onClick={() => serveOne(l)}>تحویل شد</Button>}
-                {l.pending ? <ActionIcon size="lg" color="red" variant="subtle" aria-label="حذف از صف" onClick={() => dequeue(l.id.slice(8))}><IconTrash size={18} /></ActionIcon> : open && l.status !== 'cancelled' && can('order.cancel') && <ActionIcon size="lg" color="red" variant="subtle" aria-label="لغو قلم" disabled={busy} onClick={() => cancelLine(l)}><IconTrash size={18} /></ActionIcon>}
+                {l.pending ? <ActionIcon size="lg" color="red" variant="subtle" aria-label="حذف از صف" onClick={() => dequeue(l.id.slice(8))}><IconTrash size={18} /></ActionIcon> : open && l.status !== 'cancelled' && l.status !== 'served' && can('order.cancel') && <ActionIcon size="lg" color="red" variant="subtle" aria-label="لغو قلم" disabled={busy} onClick={() => cancelLine(l)}><IconTrash size={18} /></ActionIcon>}
               </Group>}
               <Divider mt={open ? 'sm' : 'xs'} />
             </Box>
@@ -222,7 +222,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
         </Stack>
       </Sheet>
 
-      <CloseSheet opened={closing} onClose={() => setClosing(false)} total={order.total} notReady={live.some((l) => l.status !== 'ready')} busy={busy} onSubmit={close} />
+      <CloseSheet opened={closing} onClose={() => setClosing(false)} total={order.total} notReady={live.some((l) => l.status !== 'ready' && l.status !== 'served')} busy={busy} onSubmit={close} />
     </Stack>
   );
 }

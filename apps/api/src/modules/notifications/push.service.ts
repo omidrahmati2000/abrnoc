@@ -55,6 +55,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   async subscribe(x: Ctx, b: { endpoint: string; keys: { p256dh: string; auth: string } }, userAgent: string) {
     if (!isPushEndpoint(b.endpoint)) return fail(400, 'bad_endpoint', 'این مرورگر آدرس اعلان معتبری نداده است');
     await this.db.pool.query('SELECT notify.push_subscribe($1, $2, $3, $4, $5, $6)', [x.user.tenantId, x.user.id, b.endpoint, b.keys.p256dh, b.keys.auth, userAgent]);
+    // a person has a handful of devices: beyond ten, the oldest are forgotten (nobody can grow the outgoing queue by registering endpoints)
+    await x.c.query('DELETE FROM push_subscriptions WHERE user_id = $1 AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10)', [x.user.id]);
     return { ok: true };
   }
 
@@ -78,6 +80,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** "Send me a test": straight to this person's devices, so they can see it work (also proves the phone is reachable before a real shortage). */
   async test(x: Ctx) {
+    const recent = (await x.c.query("SELECT count(*)::int AS n FROM push_deliveries d JOIN push_subscriptions s ON s.id = d.subscription_id WHERE s.user_id = $1 AND d.rule_key = 'notify.test' AND d.created_at > now() - interval '1 minute'", [x.user.id])).rows[0].n;
+    if (recent >= 10) return fail(429, 'too_many_tests', 'اعلان آزمایشی زیاد فرستاده‌اید؛ یک دقیقه صبر کنید');
     await this.enqueue(x, [x.user.id], { title: 'اعلان آزمایشی', body: 'اگر این را می‌بینید، اعلان‌های این دستگاه کار می‌کنند.', severity: 'info', ruleKey: 'notify.test' });
     return { ok: true };
   }

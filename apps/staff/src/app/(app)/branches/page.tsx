@@ -13,7 +13,7 @@ interface BranchRow { id: string; name: string; qrToken: string; createdAt: stri
 /** The owner grows the restaurant here: a new branch shares the menu and recipes, and has its own orders, stock, staff and QR link. */
 export default function BranchesPage() {
   const qc = useQueryClient();
-  const { data = [], isLoading } = useQuery({ queryKey: ['branches'], queryFn: () => api<BranchRow[]>('/branches') });
+  const { data = [], isLoading, isError } = useQuery({ queryKey: ['branches'], queryFn: () => api<BranchRow[]>('/branches') });
   const [form, setForm] = useState<{ id: string | null; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +39,7 @@ export default function BranchesPage() {
         منو، قیمت‌ها و دستور پخت‌ها بین همهٔ شعبه‌ها مشترک است. اما <b>سفارش‌ها، شمارهٔ سفارش، انبار، کارکنان و لینک QR</b> هر شعبه جداست. بعد از ساختن شعبه: ۱) انباردار آن شعبه موجودی اولیه را با «شمارش» وارد کند، ۲) از «کارکنان» افراد را به شعبه نقش بدهید، ۳) QR شعبه را چاپ کنید. هشدارها و دسترسی مالک خودبه‌خود شعبهٔ تازه را هم می‌گیرند.
       </Alert>
       {isLoading && <Text c="dimmed">در حال بارگذاری…</Text>}
+      {isError && <Alert color="red" variant="light">فهرست شعبه‌ها بارگذاری نشد؛ اتصال را بررسی کنید و صفحه را تازه کنید.</Alert>}
       {data.map((b) => (
         <Card key={b.id} withBorder padding="md">
           <Group justify="space-between" wrap="nowrap" align="flex-start">

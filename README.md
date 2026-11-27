@@ -51,7 +51,7 @@ Requires Docker with Compose v2.
 ./scripts/start.sh
 ```
 
-**What you need:** Docker with Compose v2 and free ports **8080** (and 8443). Nothing else: no Node, no database. The first run downloads and builds everything (several minutes; later runs take about 30 seconds). Verified on a fresh clone of this repository: `./scripts/start.sh` brought the stack up and all 25 browser tests passed against it.
+**What you need:** Docker with Compose v2 and free ports **8080** (and 8443). Nothing else: no Node, no database. The first run downloads and builds everything (several minutes; later runs take about 30 seconds). Verified on a fresh clone of this repository: `./scripts/start.sh` brought the stack up and all browser tests passed against it.
 To start again from clean demo data: `docker compose down -v && ./scripts/start.sh`. To stop: `docker compose down`.
 
 It creates `.env` with random database passwords on first run, builds everything, runs migrations, seeds the demo restaurants and starts the stack.
@@ -113,7 +113,7 @@ npm run test:e2e         # real-browser end-to-end against the running stack (./
                          # login is rate-limited to 10/min/IP on purpose, so back-to-back runs may wait ~20 s)
 ```
 
-API: 182 tests (27 suites), plus 26 browser E2E scenarios (Playwright, `npm run test:e2e`): full-shift workflow, concurrency, tenant isolation (API *and* database level), roles, per-tenant policies + outbox, per-size stock consumption, per-material reports, keyset paging, and **executable architecture rules** (module boundaries, table ownership).
+API: 185 tests (27 suites), plus 26 browser E2E scenarios (Playwright, `npm run test:e2e`): full-shift workflow, concurrency, tenant isolation (API *and* database level), roles, per-tenant policies + outbox, per-size stock consumption, per-material reports, keyset paging, and **executable architecture rules** (module boundaries, table ownership).
 See [`docs/ACCEPTANCE_TEST_PLAN.md`](docs/ACCEPTANCE_TEST_PLAN.md) for what is and is not covered.
 
 **Capacity (k6): re-measured on the current build for the 2 vCPU size only: about 100 cafés stay healthy and 125 break the latency SLO (≈20% lower than before the identity v2 migration, WebSocket and alert hooks); the 4 and 7 vCPU figures below are the older ones, assume ~20% less (see CAPACITY.md).** Older measurement: about 60 mixed cafés/restaurants per provisioned vCPU at evening peak before the latency SLO breaks (2 vCPU ≈ 125, 4 vCPU ≈ 250, 7 vCPU ≈ 400); recommended operating ceiling ≈ 40 per vCPU. Model, three bugs the test found and fixed, breaking points and how to re-run: [`docs/CAPACITY.md`](docs/CAPACITY.md) (`loadtest/`).

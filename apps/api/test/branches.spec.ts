@@ -44,4 +44,18 @@ describe('an owner grows the restaurant: adds and renames branches', () => {
     await owner.patch(`/api/branches/${dup.id}`).send({ name: 'هک' }).expect(404);                          // not visible: another restaurant
     expect((await bOwner.get('/api/branches').expect(200)).body.some((b: any) => b.id === mine[0].id)).toBe(false);
   });
+
+  it('a branch manager who is given branch.manage still manages only their own branch', async () => {
+    await pool.query("SELECT 1");
+    const { Pool: P } = await import('pg'); const own = new P({ connectionString: process.env.MIGRATE_DATABASE_URL });
+    try { await own.query("INSERT INTO identity.role_permissions (tenant_id, role_id, permission_code) SELECT r.tenant_id, r.id, 'branch.manage' FROM identity.roles r WHERE r.tenant_id = $1 AND r.key = 'branch_manager' ON CONFLICT DO NOTHING", [A.tenantId]); } finally { await own.end(); }
+    const mine = (await manager.get('/api/auth/me').expect(200)).body.branches.map((b: any) => b.id);
+    const list = (await manager.get('/api/branches').expect(200)).body;
+    expect(list.map((b: any) => b.id).sort()).toEqual([...mine].sort());                                   // only their own branch (and its QR link)
+    await manager.post('/api/branches').send({ name: 'ممنوع برای رئیس شعبه' }).expect(403);              // creating is for the owner
+    const all = (await owner.get('/api/branches').expect(200)).body;
+    const other = all.find((b: any) => !mine.includes(b.id));
+    await manager.patch(`/api/branches/${other.id}`).send({ name: 'تصرف' }).expect(404);                   // another branch of the same restaurant is not theirs
+    await manager.patch(`/api/branches/${mine[0]}`).send({ name: 'نام تازهٔ شعبهٔ من' }).expect(200);
+  });
 });

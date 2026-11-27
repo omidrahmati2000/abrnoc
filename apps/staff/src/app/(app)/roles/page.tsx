@@ -64,7 +64,7 @@ export default function RolesPage() {
   return (
     <Stack>
       <Group justify="space-between"><Title order={3}>نقش‌ها و دسترسی</Title>{manage && <Button leftSection={<IconPlus size={18} />} onClick={() => setCreating({ name: '', description: '', requiresBranch: false, permissions: [] })}>نقش جدید</Button>}</Group>
-      <Alert variant="light" color="orange">هر کارمند یک نقش دارد و هر نقش مجموعه‌ای از دسترسی‌هاست. تغییر دسترسی‌ها فوراً اعمال می‌شود. نقش «مدیر» ثابت است و همیشه همهٔ دسترسی‌ها را دارد. هیچ‌کس نمی‌تواند دسترسی‌ای بدهد که خودش ندارد.</Alert>
+      <Alert variant="light" color="orange">هر نقش مجموعه‌ای از دسترسی‌هاست و هر کارمند می‌تواند چند نقش داشته باشد (حتی در شعبه‌های مختلف)؛ دسترسی او مجموع نقش‌های همان شعبه است. تغییر دسترسی‌ها فوراً اعمال می‌شود. نقش «مدیر» ثابت است و همیشه همهٔ دسترسی‌ها را دارد. هیچ‌کس نمی‌تواند دسترسی‌ای بدهد که خودش ندارد.</Alert>
       <Accordion variant="separated" radius="md" chevronPosition="left">
         {(roles.data ?? []).map((r) => {
           const draft = drafts[r.id] ?? r.permissions;

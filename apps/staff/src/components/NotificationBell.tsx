@@ -66,7 +66,8 @@ export function NotificationBell() {
             <Button size="compact-sm" variant="subtle" disabled={!unread} onClick={() => read.mutate({ all: true })}>همه را خوانده کن</Button>
           </Group>
           {list.isLoading && <Text c="dimmed" ta="center" py="md">در حال بارگذاری…</Text>}
-          {!list.isLoading && items.length === 0 && <Text c="dimmed" ta="center" py="lg">هنوز اعلانی ندارید. کمبود موجودی و رویدادهای مهم اینجا می‌آید.</Text>}
+          {list.isError && items.length === 0 && <Text c="red.7" ta="center" py="md">اعلان‌ها بارگذاری نشد؛ اتصال را بررسی کنید.</Text>}
+          {!list.isLoading && !list.isError && items.length === 0 && <Text c="dimmed" ta="center" py="lg">هنوز اعلانی ندارید. کمبود موجودی و رویدادهای مهم اینجا می‌آید.</Text>}
           {items.map((n) => (
             <Stack key={n.id} gap={2} py={8} style={{ borderTop: '1px solid var(--mantine-color-default-border)', opacity: n.read ? 0.65 : 1 }}>
               <Group justify="space-between" wrap="nowrap" align="flex-start">

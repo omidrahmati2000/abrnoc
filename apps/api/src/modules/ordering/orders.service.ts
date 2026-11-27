@@ -361,7 +361,7 @@ export class OrdersService {
     this.own(x.user, o);
     if (o.status !== 'open') return conflict('order_not_open', 'این سفارش دیگر باز نیست');
     const lines = (await x.c.query('SELECT * FROM order_items WHERE order_id = $1 AND status <> \'cancelled\' FOR UPDATE', [orderId])).rows;
-    if (lines.some((l) => l.status === 'preparing' || l.status === 'ready')) need(x.user, 'order.cancel.started', 'بخشی از سفارش در حال پخت است؛ لغو برای نقش شما مجاز نیست');
+    if (lines.some((l) => l.status === 'preparing' || l.status === 'ready' || l.status === 'served')) need(x.user, 'order.cancel.started', 'بخشی از سفارش پخته یا تحویل شده است؛ لغو برای نقش شما مجاز نیست');
     for (const l of lines) {
       await x.c.query(`UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2, version = version + 1 WHERE id = $1`, [l.id, reason]);
       if (l.status === 'sent') await this.inventory.reverse({ ...x, branchId: o.branch_id }, { sourceId: l.id, sourceLabel: `لغو سفارش ${o.number}` });
