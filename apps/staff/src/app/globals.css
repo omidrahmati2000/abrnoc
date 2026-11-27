@@ -5,7 +5,15 @@ input, select, textarea { font-size: 16px; } /* prevents iOS zoom-on-focus */
 .pos-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 47.99em) { .pos-grid { grid-template-columns: 1fr; } }
 @media (min-width: 48em) and (max-width: 61.99em) { .pos-grid { grid-template-columns: 280px minmax(0, 1fr); } }
-.sticky-col { position: sticky; top: 72px; max-height: calc(100dvh - 160px); overflow-y: auto; }
+.sticky-col { position: sticky; top: 72px; max-height: calc(100dvh - 160px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.sticky-col > * { flex-shrink: 0; }
 @media (display-mode: standalone) { body { user-select: none; } input, textarea { user-select: text; } }
 .skip-link { position: absolute; inset-inline-start: 8px; top: -48px; z-index: 1000; background: var(--mantine-color-body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--mantine-color-default-border); }
 .skip-link:focus { top: 8px; }
+
+/* Phones and touch screens: no visible scroll bars anywhere (the page, sheets, lists, tables); scrolling itself is unchanged, and the page never scrolls sideways. */
+@media (max-width: 900px), (pointer: coarse) {
+  * { scrollbar-width: none; -ms-overflow-style: none; }
+  *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
+html, body { max-width: 100%; overflow-x: clip; }

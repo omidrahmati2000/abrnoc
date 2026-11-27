@@ -101,8 +101,8 @@ test('a full service: phone cashier -> kitchen -> bill -> stock -> customer menu
   await expect.poll(() => sheet.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);   // the photo really loaded
   await menu.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
-  await menu.getByRole('button', { name: 'لاته' }).click();                                       // a sized item is clickable and lists its sizes
-  await expect(menu.getByRole('dialog').getByText('اندازه‌ها')).toBeVisible();
+  await menu.getByRole('button', { name: 'جزئیات لاته' }).click();                                       // a sized item is clickable and lists its sizes
+  await expect(menu.getByRole('dialog').getByRole('heading', { name: 'اندازه', exact: true })).toBeVisible();
   await expect(menu.getByRole('dialog').getByText('افزودنی‌ها')).toBeVisible();
 
   await Promise.all([cashierCtx.close(), kitchen.ctx.close(), owner.ctx.close(), diner.close()]);

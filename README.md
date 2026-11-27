@@ -12,6 +12,10 @@ That exact consumption and order data is also the foundation for what comes next
 | **Infra** | Docker Compose in three flavours (demo, dev with hot reload, production), Caddy (automatic HTTPS), daily backups |
 | **Docs** | everything lives in [`docs/`](docs/README.md). Start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the database design, ERD and the reasoning behind it are in [`docs/DATABASE.html`](docs/DATABASE.html) |
 
+## Alerts and dates
+* **Browser push notifications** (Web Push, VAPID): each person turns them on once on their own device (bell menu), and shortages or important events then reach it even with the app closed. Needs HTTPS in production; not tested on real phones. See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for the VAPID keys.
+* **Persian (Jalali) calendar** everywhere a date is shown or picked; storage and API stay Gregorian `YYYY-MM-DD`.
+
 ## Phones first
 * **Staff app = installable PWA** (Add to Home Screen): bottom tab bar, "more" drawer, bottom sheets instead of modals, card lists instead of tables, one pane at a time in the POS, sticky action bar, 44px touch targets. Desktop keeps the two-pane layout.
 * **Customer QR menu** (`/m/<token>`): dark/gold, server-rendered, no UI library, search + scroll-spy chips. All diners arrive on phones, so this is the primary design target.
@@ -21,6 +25,8 @@ That exact consumption and order data is also the foundation for what comes next
 Two professional templates, chosen and branded **by the owner** (no developer needed) in *ظاهر منوی مشتری*:
 * **Noir** - dark, gold, list rows with thumbnails and dotted price leaders (Persian display type, ornamental dividers).
 * **Ivory** - light, editorial gallery: 2-column photo cards, serif (Naskh) headings, underlined category tabs.
+
+**Personal basket ("سبد من"):** in both designs a diner can add dishes (size, add-ons, quantity) to a memo kept on their own phone, to make ordering from the waiter easier. It cannot place an order or pay, and nothing is sent anywhere. The dish sheet slides up smoothly, can be dragged down, and closes smoothly (tap outside, X, Escape or swipe). The owner's branding screen has a **live phone preview**: every change shows instantly, and is saved only with "save".
 
 Owner controls: template, **accent colour** (any colour; text contrast is auto-corrected to stay readable), **logo**, tagline, show/hide photos. Per item: **photo** and an opt-in **detail page** (long description, ingredients, allergens, calories, prep time, portion, tags) - items with details open as a bottom sheet (deep-linkable, back button closes it).
 Photos are **cropped in the browser** at the recommended ratio (dish 4:3 → 1200×900; logo 1:1 → 512×512; pinch/drag/zoom, EXIF-aware), **compressed to WebP** (≤ ~320 KB), re-validated on the server by content (no SVG), stored per tenant.
@@ -102,7 +108,7 @@ npm run test:e2e         # real-browser end-to-end against the running stack (./
                          # login is rate-limited to 10/min/IP on purpose, so back-to-back runs may wait ~20 s)
 ```
 
-API: 174 tests (27 suites), plus 15 browser E2E scenarios (Playwright, `npm run test:e2e`): full-shift workflow, concurrency, tenant isolation (API *and* database level), roles, per-tenant policies + outbox, per-size stock consumption, per-material reports, keyset paging, and **executable architecture rules** (module boundaries, table ownership).
+API: 177 tests (27 suites), plus 20 browser E2E scenarios (Playwright, `npm run test:e2e`): full-shift workflow, concurrency, tenant isolation (API *and* database level), roles, per-tenant policies + outbox, per-size stock consumption, per-material reports, keyset paging, and **executable architecture rules** (module boundaries, table ownership).
 See [`docs/ACCEPTANCE_TEST_PLAN.md`](docs/ACCEPTANCE_TEST_PLAN.md) for what is and is not covered.
 
 **Capacity (k6): re-measured on the current build for the 2 vCPU size only: about 100 cafés stay healthy and 125 break the latency SLO (≈20% lower than before the identity v2 migration, WebSocket and alert hooks); the 4 and 7 vCPU figures below are the older ones, assume ~20% less (see CAPACITY.md).** Older measurement: about 60 mixed cafés/restaurants per provisioned vCPU at evening peak before the latency SLO breaks (2 vCPU ≈ 125, 4 vCPU ≈ 250, 7 vCPU ≈ 400); recommended operating ceiling ≈ 40 per vCPU. Model, three bugs the test found and fixed, breaking points and how to re-run: [`docs/CAPACITY.md`](docs/CAPACITY.md) (`loadtest/`).

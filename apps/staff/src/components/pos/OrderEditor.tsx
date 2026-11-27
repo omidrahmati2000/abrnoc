@@ -151,7 +151,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
             <Box key={l.id} style={{ opacity: l.status === 'cancelled' ? 0.45 : 1 }}>
               <Group wrap="nowrap" justify="space-between" align="flex-start">
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <Text fw={600} td={l.status === 'cancelled' ? 'line-through' : undefined}>{l.name}</Text>
+                  <Text fw={600} td={l.status === 'cancelled' ? 'line-through' : undefined}>{l.name}{!open && !l.pending && <Text span c="dimmed" size="sm" fw={500}>  ×{formatNumber(l.qty)}</Text>}</Text>
                   <Group gap={6} mt={2}>
                     {l.variantName && <Badge size="sm" variant="outline" color="grape">{l.variantName}</Badge>}
                     {l.pending ? <Badge size="sm" variant="filled" color={l.pendingState === 'failed' ? 'red' : 'gray'}>{l.pendingState === 'failed' ? 'ارسال نشد' : 'در صف'}</Badge> : <Badge size="sm" variant="light" color={LINE_COLOR[l.status]}>{LINE_LABEL[l.status]}</Badge>}
@@ -161,7 +161,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
                 </div>
                 <Text size="sm" fw={600} ta="end" style={{ whiteSpace: 'nowrap' }}>{formatToman(l.price * l.qty)}</Text>
               </Group>
-              <Group justify="space-between" mt={6} wrap="nowrap">
+              {(open || l.pending) && <Group justify="space-between" mt={6} wrap="nowrap">
                 {l.pending ? <Text fw={700}>×{formatNumber(l.qty)}</Text> : open && l.status === 'new' && can('order.edit') ? (
                   <Group gap={6} wrap="nowrap">
                     <ActionIcon size="lg" variant="default" aria-label="کم" disabled={busy || l.qty <= 1} onClick={() => setQty(l, l.qty - 1)}><IconMinus size={16} /></ActionIcon>
@@ -170,8 +170,8 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
                   </Group>
                 ) : <Text fw={700}>×{formatNumber(l.qty)}</Text>}
                 {l.pending ? <ActionIcon size="lg" color="red" variant="subtle" aria-label="حذف از صف" onClick={() => dequeue(l.id.slice(8))}><IconTrash size={18} /></ActionIcon> : open && l.status !== 'cancelled' && can('order.cancel') && <ActionIcon size="lg" color="red" variant="subtle" aria-label="لغو قلم" disabled={busy} onClick={() => cancelLine(l)}><IconTrash size={18} /></ActionIcon>}
-              </Group>
-              <Divider mt="sm" />
+              </Group>}
+              <Divider mt={open ? 'sm' : 'xs'} />
             </Box>
           ))}
         </Stack>

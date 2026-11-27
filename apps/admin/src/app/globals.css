@@ -4,3 +4,10 @@ button, a { touch-action: manipulation; }
 input, select, textarea { font-size: 16px; }
 .skip-link { position: absolute; inset-inline-start: 8px; top: -48px; z-index: 1000; background: var(--mantine-color-body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--mantine-color-default-border); }
 .skip-link:focus { top: 8px; }
+
+/* Phones and touch screens: no visible scroll bars anywhere (the page, sheets, lists, tables); scrolling itself is unchanged, and the page never scrolls sideways. */
+@media (max-width: 900px), (pointer: coarse) {
+  * { scrollbar-width: none; -ms-overflow-style: none; }
+  *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
+html, body { max-width: 100%; overflow-x: clip; }

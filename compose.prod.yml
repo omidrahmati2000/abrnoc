@@ -28,6 +28,9 @@ x-api-env: &apienv
   PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:?set a strong PLATFORM_ADMIN_PASSWORD in .env.production}
   LOG_LEVEL: ${LOG_LEVEL:-info}
   MEDIA_DIR: /data/media
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 services:
   db:
     <<: *hardened

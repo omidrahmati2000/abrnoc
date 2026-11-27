@@ -4,6 +4,8 @@ import { TAG_LABEL, formatNumber, type PublicMenu } from '@narenj/contracts';
 import { accentVars } from '../lib-color';
 import { ItemSheet } from './ItemSheet';
 import { Ornament } from './Ornament';
+import { CartSheet } from './CartSheet';
+import { defaultVariant, needsChoice, useCart, type CartLine } from '../lib-cart';
 
 type Cat = PublicMenu['categories'][number];
 type Item = Cat['items'][number];
@@ -19,7 +21,25 @@ function Photo({ id, alt, eager }: { id: string; alt: string; eager?: boolean })
 function Price({ value }: { value: number }) { return <span className="price">{formatNumber(value)}<small>تومان</small></span>; }
 
 export function Menu({ menu }: { menu: PublicMenu }) {
-  const { template, accent, logo, tagline, showImages } = menu.branding;
+  // inside the owner's branding preview the page also follows the draft the owner is editing (same-origin messages from the parent window only)
+  const [live, setLive] = useState<Partial<PublicMenu['branding']> | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.source !== window.parent) return;
+      const m = e.data?.branding; if (e.data?.type !== 'narenj-branding' || !m || typeof m !== 'object') return;
+      const ok: Partial<PublicMenu['branding']> = {};
+      if (m.template === 'noir' || m.template === 'ivory') ok.template = m.template;
+      if (typeof m.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.accent)) ok.accent = m.accent;
+      if (m.logo === null || (typeof m.logo === 'string' && /^[0-9a-f-]{36}$/i.test(m.logo))) ok.logo = m.logo;
+      if (typeof m.tagline === 'string') ok.tagline = m.tagline.slice(0, 80);
+      if (typeof m.showImages === 'boolean') ok.showImages = m.showImages;
+      setLive(ok);
+    };
+    window.addEventListener('message', on); window.parent.postMessage({ type: 'narenj-preview-ready' }, location.origin);
+    return () => window.removeEventListener('message', on);
+  }, []);
+  const { template, accent, logo, tagline, showImages } = { ...menu.branding, ...(live ?? {}) };
   const cats = useMemo(() => menu.categories.filter((c) => c.items.length), [menu]);
   const [active, setActive] = useState(cats[0]?.id);
   const [q, setQ] = useState('');
@@ -29,6 +49,13 @@ export function Menu({ menu }: { menu: PublicMenu }) {
   const query = norm(q.trim());
   const byId = useMemo(() => new Map(cats.flatMap((c) => c.items).map((i) => [i.id, i])), [cats]);
   const vars = accentVars(accent, BG[template]);
+  const cart = useCart(`${menu.restaurant}|${menu.branch}`, byId);
+  const [basketOpen, setBasketOpen] = useState(false);
+  const [logoBad, setLogoBad] = useState(false);
+  useEffect(() => setLogoBad(false), [logo]);
+  const [toast, setToast] = useState('');
+  useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 1800); return () => window.clearTimeout(t); }, [toast]);
+  const addLine = (l: CartLine) => { cart.add(l); setToast('به سبد اضافه شد'); };
 
   // deep link + browser back button close the sheet instead of leaving the menu
   useEffect(() => {
@@ -53,6 +80,11 @@ export function Menu({ menu }: { menu: PublicMenu }) {
   const shown = query ? cats.map((c) => ({ ...c, items: c.items.filter(matches) })).filter((c) => c.items.length) : cats;
 
   const eagerIds = new Set(cats.flatMap((c) => c.items).filter((i) => i.image).slice(0, 4).map((i) => i.id));
+  const quick = (i: Item) => { if (needsChoice(i)) open(i.id); else addLine({ itemId: i.id, variantId: defaultVariant(i), addonIds: [], qty: 1 }); };
+  const addBtn = (i: Item) => !i.available ? null : (
+    <button type="button" className="add" aria-label={`افزودن ${i.name} به سبد`} onClick={() => quick(i)}>
+      {cart.qtyOf(i.id) > 0 ? <span className="n">{formatNumber(cart.qtyOf(i.id))}</span> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
+    </button>);
   const row = (i: Item) => {
     const clickable = i.showDetails || i.variants.length > 1 || i.addons.length > 0;
     const inner = (
@@ -68,12 +100,15 @@ export function Menu({ menu }: { menu: PublicMenu }) {
       </>
     );
     const cls = `item${i.available ? '' : ' off'}${showImages && i.image ? ' has-img' : ''}`;
-    return clickable
-      ? <button key={i.id} className={cls} onClick={() => open(i.id)} aria-label={`جزئیات ${i.name}`}>{inner}</button>
-      : <article key={i.id} className={cls}>{inner}</article>;
+    return (
+      <div key={i.id} className={`cell${i.available ? ' addable' : ''}`}>
+        {clickable ? <button className={cls} onClick={() => open(i.id)} aria-label={`جزئیات ${i.name}`}>{inner}</button> : <article className={cls}>{inner}</article>}
+        {addBtn(i)}
+      </div>);
   };
   const card = (i: Item) => (
-    <button key={i.id} className={`card${i.available ? '' : ' off'}`} onClick={() => (i.showDetails || i.variants.length > 1 || i.addons.length > 0) && open(i.id)} disabled={!(i.showDetails || i.variants.length > 1 || i.addons.length > 0)} aria-label={i.name}>
+    <div key={i.id} className={`cell-card${i.available ? ' addable' : ''}`}>
+    <button className={`card${i.available ? '' : ' off'}`} onClick={() => (i.showDetails || i.variants.length > 1 || i.addons.length > 0) && open(i.id)} disabled={!(i.showDetails || i.variants.length > 1 || i.addons.length > 0)} aria-label={i.name}>
       {i.image && <Photo id={i.image} alt={i.name} eager={eagerIds.has(i.id)} />}
       <div className="card-body">
         <span className="name">{i.name}{!i.available && <span className="badge">ناموجود</span>}</span>
@@ -81,13 +116,15 @@ export function Menu({ menu }: { menu: PublicMenu }) {
         <span className="card-foot"><Price value={i.price} />{(i.showDetails || i.variants.length > 1 || i.addons.length > 0) && <span className="more-dot" aria-hidden="true">+</span>}</span>
       </div>
     </button>
+    {addBtn(i)}
+    </div>
   );
 
   const openItem = openId ? byId.get(openId) : null;
   return (
     <div className={`t-${template}`} style={vars as React.CSSProperties}>
       <header className="hero">
-        {logo ? <img className="logo" src={`/api/public/media/${logo}`} alt={menu.restaurant} width={104} height={104} /> : <div className="logo mono" aria-hidden="true">{menu.restaurant.trim().slice(0, 1)}</div>}
+        {logo && !logoBad ? <img className="logo" src={`/api/public/media/${logo}`} alt={menu.restaurant} width={104} height={104} onError={() => setLogoBad(true)} /> : <div className="logo mono" aria-hidden="true">{menu.restaurant.trim().slice(0, 1)}</div>}
         <p className="eyebrow">MENU</p>
         <h1 className="title">{menu.restaurant}</h1>
         <p className="branch">شعبهٔ {menu.branch}</p>
@@ -119,7 +156,13 @@ export function Menu({ menu }: { menu: PublicMenu }) {
         })}
       </main>
       <footer><Ornament className="ornament sm" /><p>برای سفارش به گارسون مراجعه فرمایید</p><p>قیمت‌ها به تومان است</p></footer>
-      {openItem && <ItemSheet item={openItem} defs={menu.attributeDefs ?? []} showImage={showImages} onClose={close} />}
+      {openItem && <ItemSheet key={openItem.id} item={openItem} defs={menu.attributeDefs ?? []} showImage={showImages} onClose={close} onAdd={addLine} />}
+      {cart.count > 0 && !openItem && !basketOpen && (
+        <button type="button" className="basket-bar" onClick={() => setBasketOpen(true)} aria-label={`سبد من، ${formatNumber(cart.count)} مورد`}>
+          <span className="bb-count">{formatNumber(cart.count)}</span><span className="bb-label">سبد من</span><span className="bb-total">{formatNumber(cart.total)}<small>تومان</small></span>
+        </button>)}
+      {basketOpen && <CartSheet lines={cart.lines} byId={byId} total={cart.total} onQty={cart.setQty} onClear={() => { cart.clear(); setBasketOpen(false); }} onClose={() => setBasketOpen(false)} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

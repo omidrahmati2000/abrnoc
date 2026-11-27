@@ -1,4 +1,4 @@
-# Browser (Playwright) run, 2026-11-27T17:48Z
+# Browser (Playwright) run, 2026-11-27T19:26Z
 # command: npm run test:e2e, against the demo stack (./scripts/start.sh)
 
 npm notice run test:e2e
@@ -6,69 +6,27 @@ npm notice run npm test -w e2e
 npm notice run test
 npm notice run playwright test
 
-Running 15 tests using 1 worker
+Running 20 tests using 1 worker
 
-  ✓   1 tests/admin.spec.ts:25:5 › operator creates a tenant, owner signs in, operator suspends it (2.5s)
-  ✓   2 tests/admin.spec.ts:70:5 › support operator has a read-only panel and a tenant login is not an admin login (810ms)
-  ✓   3 tests/admin.spec.ts:81:5 › owner lands on the dashboard; the login helper is a demo-only feature (819ms)
-  ✓   4 tests/admin.spec.ts:99:5 › operator changes their own password in the panel (2.3s)
-  ✓   5 tests/offline.spec.ts:11:5 › offline: orders and lines are kept on the phone, survive a reload, and are sent once when the network is back (6.0s)
-  ✓   6 tests/offline.spec.ts:84:5 › a lost answer never duplicates a line: the retry reuses the same idempotency key (1.6s)
-  ✓   7 tests/pages.spec.ts:7:5 › the owner can open every screen: no script errors, no failed API calls, something on screen (10.2s)
-  ✓   8 tests/pages.spec.ts:21:5 › the storekeeper and the waiter see only their own menus (1.0m)
-  ✘   9 tests/platform.spec.ts:8:5 › one person in two restaurants: a different role and different data in each, switched from the account menu (15.7s)
-  ✓  10 tests/platform.spec.ts:20:5 › a branch manager runs one branch and sees only its people; a cashier who is also the storekeeper gets both sets of screens (1.7s)
-  ✓  11 tests/platform.spec.ts:34:5 › a shortage or a count that does not match reaches the owner live, in the bell (1.9s)
-  ✓  12 tests/platform.spec.ts:50:5 › the restaurant's own attributes appear in the item editor, and a sent order carries a promised ready time into the kitchen (2.6s)
-  ✓  13 tests/realtime.spec.ts:5:5 › the kitchen sees a new order immediately over a WebSocket, and an idle screen does not poll (1.2m)
-  ✓  14 tests/shift.spec.ts:10:5 › a full service: phone cashier -> kitchen -> bill -> stock -> customer menu (7.2s)
-  ✓  15 tests/waiter.spec.ts:8:5 › waiter takes a table order -> kitchen -> main cashier closes the bill (5.3s)
+  ✓   1 tests/admin.spec.ts:25:5 › operator creates a tenant, owner signs in, operator suspends it (2.6s)
+  ✓   2 tests/admin.spec.ts:76:5 › support operator has a read-only panel and a tenant login is not an admin login (694ms)
+  ✓   3 tests/admin.spec.ts:87:5 › owner lands on the dashboard; the login helper is a demo-only feature (857ms)
+  ✓   4 tests/admin.spec.ts:105:5 › operator changes their own password in the panel (2.0s)
+  ✓   5 tests/menu.spec.ts:6:5 › customer basket: add dishes, choose a size, it survives a reload, it is only a memo (no payment), and the sheet closes smoothly (3.1s)
+  ✓   6 tests/menu.spec.ts:36:5 › the dish sheet slides away smoothly when you tap outside or drag it down (1.8s)
+  ✓   7 tests/menu.spec.ts:57:5 › branding preview is live: template, colour and tagline change in the preview before anything is saved (2.0s)
+  ✓   8 tests/menu.spec.ts:72:5 › history filters use the Persian calendar, and the order list does not squash its cards (1.6s)
+  ✓   9 tests/offline.spec.ts:11:5 › offline: orders and lines are kept on the phone, survive a reload, and are sent once when the network is back (5.2s)
+  ✓  10 tests/offline.spec.ts:84:5 › a lost answer never duplicates a line: the retry reuses the same idempotency key (1.7s)
+  ✓  11 tests/pages.spec.ts:7:5 › the owner can open every screen: no script errors, no failed API calls, something on screen (10.2s)
+  ✓  12 tests/pages.spec.ts:21:5 › the storekeeper and the waiter see only their own menus (1.4s)
+  ✓  13 tests/pages.spec.ts:33:5 › the bell offers browser notifications for this device (turning them on needs the browser's own permission) (1.0m)
+  ✓  14 tests/platform.spec.ts:8:5 › one person in two restaurants: a different role and different data in each, switched from the account menu (1.3s)
+  ✓  15 tests/platform.spec.ts:26:5 › a branch manager runs one branch and sees only its people; a cashier who is also the storekeeper gets both sets of screens (1.4s)
+  ✓  16 tests/platform.spec.ts:40:5 › a shortage or a count that does not match reaches the owner live, in the bell (1.8s)
+  ✓  17 tests/platform.spec.ts:56:5 › the restaurant's own attributes appear in the item editor, and a sent order carries a promised ready time into the kitchen (2.7s)
+  ✓  18 tests/realtime.spec.ts:5:5 › the kitchen sees a new order immediately over a WebSocket, and an idle screen does not poll (1.2m)
+  ✓  19 tests/shift.spec.ts:10:5 › a full service: phone cashier -> kitchen -> bill -> stock -> customer menu (7.6s)
+  ✓  20 tests/waiter.spec.ts:8:5 › waiter takes a table order -> kitchen -> main cashier closes the bill (5.3s)
 
-
-  1) tests/platform.spec.ts:8:5 › one person in two restaurants: a different role and different data in each, switched from the account menu 
-
-    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
-
-    Locator: getByText('شعبه سعادت‌آباد').first()
-    Expected: visible
-    Timeout: 15000ms
-    Error: element(s) not found
-
-    Call log:
-    [2m  - Expect "toBeVisible" with timeout 15000ms[22m
-    [2m  - waiting for getByText('شعبه سعادت‌آباد').first()[22m
-
-
-       9 |   const p = await signIn(browser, 'partner', DESK);
-      10 |   await expect(p.page.getByText('رستوران نارنج').first()).toBeVisible();                              // last used: Narenj, as a branch manager of ONE branch
-    > 11 |   await expect(p.page.getByText('شعبه سعادت‌آباد').first()).toBeVisible();
-         |                                                             ^
-      12 |   await expect(p.page.getByText('شعبه ولیعصر')).toHaveCount(0);                                         // the other branch is not theirs
-      13 |   await expect(p.page.getByText('شما در این مجموعه‌ها هم عضو هستید')).toBeVisible();
-      14 |   await p.page.getByRole('button', { name: 'رفتن به این مجموعه' }).click();
-        at e2e/tests/platform.spec.ts:11:61
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    test-results/platform-one-person-in-two-50f3d-tched-from-the-account-menu/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: test-results/platform-one-person-in-two-50f3d-tched-from-the-account-menu/error-context.md
-
-    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
-    test-results/platform-one-person-in-two-50f3d-tched-from-the-account-menu/trace.zip
-    Usage:
-
-        npx playwright show-trace test-results/platform-one-person-in-two-50f3d-tched-from-the-account-menu/trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-  1 failed
-    tests/platform.spec.ts:8:5 › one person in two restaurants: a different role and different data in each, switched from the account menu 
-  14 passed (3.2m)
-npm error Lifecycle script `test` failed with error:
-npm error code 1
-npm error path e2e
-npm error workspace @narenj/e2e
-npm error location e2e
-npm error command failed
-npm error command sh -c playwright test
+  20 passed (3.1m)

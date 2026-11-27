@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Badge, Button, Card, Collapse, Group, SegmentedControl, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
-import { IconPlus, IconSearch, IconUser } from '@tabler/icons-react';
+import { IconHistory, IconListDetails, IconPlus, IconSearch, IconUser } from '@tabler/icons-react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
 import { PHASE_LABEL, formatNumber, formatToman, formatTime, type OrderPhase, type OrderSummary } from '@narenj/contracts';
@@ -12,6 +12,8 @@ import { useOrders } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { toastError } from '@/lib/notify';
 import { Sheet } from '@/components/Sheet';
+import { InfiniteSentinel } from '@/components/InfiniteSentinel';
+import { JalaliDateInput } from '@/components/JalaliDateInput';
 
 export const PHASE_COLOR: Record<OrderPhase, string> = { empty: 'gray', draft: 'blue', sent: 'yellow', preparing: 'orange', ready: 'teal', closed: 'gray', cancelled: 'red' };
 
@@ -26,7 +28,7 @@ export function OrderList({ selected, onSelect }: { selected: string | null; onS
   const [to, setTo] = useState('');
   const PAGE = 25;
   const hist = useInfiniteQuery({
-    queryKey: ['orders', branchId, 'closed', q, from, to], enabled: canHistory && tab === 'closed', refetchInterval: 20_000,
+    queryKey: ['orders', branchId, 'closed', q, from, to], enabled: canHistory && tab === 'closed', staleTime: 30_000,        // closed orders do not change: no timer that would re-read every page that was scrolled in
     initialPageParam: null as { at: string; id: string } | null,
     queryFn: ({ pageParam }) => api<OrderSummary[]>(`/orders?status=closed&limit=${PAGE}${q ? `&q=${encodeURIComponent(q)}` : ''}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}${pageParam ? `&before=${encodeURIComponent(pageParam.at)}&beforeId=${pageParam.id}` : ''}`),
     getNextPageParam: (last) => (last.length === PAGE ? { at: last[last.length - 1].createdAt, id: last[last.length - 1].id } : undefined),
@@ -66,17 +68,15 @@ export function OrderList({ selected, onSelect }: { selected: string | null; onS
 
   return (
     <Stack gap="xs" className="sticky-col">
-      <Group justify="space-between" wrap="nowrap">
-        {can('order.history') || can('order.view.all')
-          ? <SegmentedControl size="sm" value={tab} onChange={(v) => setTab(v as 'open' | 'closed')} data={[{ value: 'open', label: 'باز' }, { value: 'closed', label: 'تاریخچه' }]} />
-          : <Text fw={700}>سفارش‌های باز</Text>}   {/* waiters have no history at all */}
-        {can('order.create') && <Button leftSection={<IconPlus size={18} />} onClick={() => setModal(true)}>سفارش جدید</Button>}
-      </Group>
+      {can('order.create') && <Button size="md" fullWidth leftSection={<IconPlus size={18} />} onClick={() => setModal(true)}>سفارش جدید</Button>}
+      {can('order.history') || can('order.view.all')
+        ? <SegmentedControl size="sm" fullWidth aria-label="نوع سفارش‌ها" value={tab} onChange={(v) => setTab(v as 'open' | 'closed')} data={[{ value: 'open', label: <Group gap={6} justify="center" wrap="nowrap"><IconListDetails size={16} /><span>باز ({formatNumber(open.data?.length ?? 0)})</span></Group> }, { value: 'closed', label: <Group gap={6} justify="center" wrap="nowrap"><IconHistory size={16} /><span>تاریخچه</span></Group> }]} />
+        : <Text fw={700}>سفارش‌های باز</Text>}   {/* waiters have no history at all */}
       <TextInput size="sm" aria-label="جستجو در سفارش‌ها" placeholder="جستجو: میز، شماره یا نام مهمان" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
       {tab === 'closed' && canHistory && (
         <Group grow gap="xs">
-          <TextInput size="sm" type="date" label="از روز" value={from} max={to || undefined} onChange={(e) => setFrom(e.currentTarget.value)} />
-          <TextInput size="sm" type="date" label="تا روز" value={to} min={from || undefined} onChange={(e) => setTo(e.currentTarget.value)} />
+          <JalaliDateInput label="از روز" clearable value={from} max={to || undefined} onChange={setFrom} />
+          <JalaliDateInput label="تا روز" clearable value={to} min={from || undefined} onChange={setTo} />
         </Group>
       )}
       {data.length === 0 && <Text c="dimmed" size="sm" ta="center" py="xl">{(tab === 'closed' && hist.isLoading) ? 'در حال بارگذاری…' : (q || needle || from || to) ? 'سفارشی با این فیلتر پیدا نشد' : 'سفارشی نیست'}</Text>}
@@ -95,7 +95,7 @@ export function OrderList({ selected, onSelect }: { selected: string | null; onS
           </Card>
         </UnstyledButton>
       ))}
-      {tab === 'closed' && canHistory && hist.hasNextPage && <Button variant="default" onClick={() => hist.fetchNextPage()} loading={hist.isFetchingNextPage}>نمایش سفارش‌های قدیمی‌تر</Button>}
+      {tab === 'closed' && canHistory && <InfiniteSentinel hasMore={!!hist.hasNextPage} loading={hist.isFetchingNextPage || hist.isLoading} onMore={() => hist.fetchNextPage()} count={data.length} />}
       <Sheet opened={modal} onClose={() => setModal(false)} title="سفارش جدید" size="sm">
         <Stack>
           <SegmentedControl size="md" fullWidth value={service} onChange={(v) => setService(v as 'dine_in' | 'takeaway')} data={[{ value: 'dine_in', label: 'سالن' }, { value: 'takeaway', label: 'بیرون‌بر' }]} />

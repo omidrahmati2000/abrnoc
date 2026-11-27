@@ -26,6 +26,8 @@ FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps /repo/node_modules ./node_modules
+# a few packages npm cannot hoist to the root (version clashes, e.g. web-push) live in the workspace's own node_modules; Node finds them first from dist/
+COPY --from=prod-deps /repo/apps/api/node_modules ./dist/node_modules
 COPY --from=build /repo/apps/api/dist ./dist
 COPY apps/api/migrations ./migrations
 COPY apps/api/src/cli/seed-assets ./dist/cli/seed-assets

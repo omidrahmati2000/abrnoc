@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Badge, Button, Card, Checkbox, Group, MultiSelect, NumberInput, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Badge, Button, Card, Checkbox, Collapse, Group, MultiSelect, NumberInput, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AlertChannel, AlertRule, AlertType, RoleInfo, StaffUser } from '@narenj/contracts';
@@ -71,11 +71,15 @@ function RuleCard({ type, who, onSaved }: { type: AlertType; who: { group: strin
 function Channels({ list, onChange }: { list: AlertChannel[]; onChange: () => void }) {
   const [form, setForm] = useState({ label: '', url: '', minSeverity: 'warn' });
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(list.length > 0);
   const run = async (f: () => Promise<unknown>, ok: string) => { try { await f(); toastOk(ok); onChange(); } catch (e) { toastError(e); } };
   return (
     <Card withBorder padding="md">
-      <Text fw={700}>مقصدهای بیرونی</Text>
-      <Text size="sm" c="dimmed" mb="sm">یک آدرس https که پیام را بپذیرد (ربات پیام‌رسان، Slack/Mattermost یا هر وب‌هوک). برای هر رویداد فقط یک پیام می‌رود، نه یکی برای هر نفر. آدرس به شبکهٔ داخلی نمی‌تواند اشاره کند.</Text>
+      <Group justify="space-between" wrap="nowrap">
+        <div><Text fw={700}>مقصدهای بیرونی (پیشرفته)</Text><Text size="xs" c="dimmed">اعلان روی گوشی و رایانه از «زنگ اعلان» هر نفر روشن می‌شود و نیازی به این بخش نیست.</Text></div>
+        <Button size="compact-sm" variant="subtle" onClick={() => setShow(!show)}>{show ? 'بستن' : list.length ? `${list.length} مقصد` : 'افزودن'}</Button>
+      </Group>
+      <Collapse expanded={show}><div style={{ height: 8 }} /><Text size="sm" c="dimmed" mb="sm">یک آدرس https که پیام را بپذیرد (ربات پیام‌رسان، Slack/Mattermost یا هر وب‌هوک). برای هر رویداد فقط یک پیام می‌رود، نه یکی برای هر نفر. آدرس به شبکهٔ داخلی نمی‌تواند اشاره کند.</Text>
       <Stack gap="xs">
         {list.length === 0 && <Text size="sm" c="dimmed">مقصدی تعریف نشده است.</Text>}
         {list.map((c) => (
@@ -96,6 +100,7 @@ function Channels({ list, onChange }: { list: AlertChannel[]; onChange: () => vo
         <Button size="md" leftSection={<IconPlus size={16} />} loading={busy} disabled={!form.label.trim() || !form.url.startsWith('https://')}
           onClick={async () => { setBusy(true); await run(() => api('/notify/channels', { body: form }), 'مقصد اضافه شد'); setBusy(false); setForm({ label: '', url: '', minSeverity: 'warn' }); }}>افزودن مقصد</Button>
       </Stack>
+      </Collapse>
     </Card>
   );
 }

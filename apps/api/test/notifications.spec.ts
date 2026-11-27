@@ -2,6 +2,7 @@ import http from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { appPool, createApp, login, seedTenant } from './helpers';
+import { PushService } from '../src/modules/notifications/push.service';
 import { DeliveryWorker, assertPublicHttps, postJson } from '../src/modules/notifications/delivery.worker';
 
 /** The people who need to know are told: low stock first (buying is manual), then anything that smells like loss. */
@@ -235,5 +236,64 @@ describe('notifications: rules, inbox, reminders, outside channels', () => {
     expect(await open('stock.out')).toBe(0); expect(await open('stock.low')).toBe(0);
     const lowFlag = (await keeper.get('/api/stock').set(br).expect(200)).body.find((r: any) => r.id === ing);
     expect(lowFlag.low).toBe(false);
+  });
+
+  describe('browser push', () => {
+    const keysOf = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
+    const ep = (n: string) => `https://fcm.googleapis.com/fcm/send/${n}-${Math.random().toString(36).slice(2)}`;
+    const pushRows = async (endpoint: string) => (await ownerSql(`SELECT d.status FROM notify.push_deliveries d JOIN notify.push_subscriptions s ON s.id = d.subscription_id WHERE s.endpoint = $1`, [endpoint])).rows;
+
+    it('a device subscribes; only known push services are accepted (the server must not be pointed at internal addresses)', async () => {
+      const k = (await keeper.get('/api/notifications/push/key').expect(200)).body;
+      expect(k.enabled).toBe(true); expect(k.publicKey.length).toBeGreaterThan(40);
+      for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.example.com/x', 'https://169.254.169.254/latest', 'https://fcm.googleapis.com:8443/x', 'https://user@fcm.googleapis.com/x', 'not a url'])
+        await keeper.post('/api/notifications/push/subscribe').send({ endpoint: bad, keys: keysOf }).expect(400);
+      const e = ep('ok');
+      await keeper.post('/api/notifications/push/subscribe').send({ endpoint: e, keys: keysOf }).expect(200);
+      await keeper.post('/api/notifications/push/subscribe').send({ endpoint: e, keys: keysOf }).expect(200);                         // again: still one device
+      expect((await keeper.get('/api/notifications/push/devices').expect(200)).body.filter((d: any) => d.endpoint === e)).toHaveLength(1);
+      expect((await owner.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === e)).toBe(false);       // my devices only
+      await owner.post('/api/notifications/push/unsubscribe').send({ endpoint: e }).expect(200);                                         // someone else cannot remove it
+      expect((await keeper.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === e)).toBe(true);
+      await keeper.post('/api/notifications/push/unsubscribe').send({ endpoint: e }).expect(200);
+      expect((await keeper.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === e)).toBe(false);
+    });
+
+    it('a shortage reaches the subscribed device as a browser notification, once per event, and not people without a device', async () => {
+      const push = app.get(PushService); const got: any[] = []; push.sendFn = async (t, m) => { got.push({ t, m }); };
+      const ing = await teaIngredient();
+      const keys = (await ownerSql("SELECT id FROM identity.roles WHERE tenant_id = $1 AND key IN ('storekeeper','owner')", [A.tenantId])).rows.map((r) => ({ kind: 'role', id: r.id }));
+      await owner.put('/api/notify/rules/stock.low').send({ branchId: null, enabled: true, params: {}, repeatHours: 24, channels: ['inbox'], recipients: keys }).expect(200);
+      await ownerSql("DELETE FROM notify.alert_state WHERE rule_key = 'stock.low'");
+      await ownerSql('UPDATE inventory.ingredients SET par_level = 1000000 WHERE id = $1', [ing]);
+      const e = ep('shortage'); await keeper.post('/api/notifications/push/subscribe').send({ endpoint: e, keys: keysOf }).expect(200);
+      await sellTea(cashier);
+      expect(await pushRows(e)).toEqual([{ status: 'pending' }]);                                                                       // queued in the same transaction as the inbox row
+      await push.tick();
+      const mine = got.filter((g) => g.t.endpoint === e);
+      expect(mine).toHaveLength(1); expect(mine[0].m.title).toContain('کم است'); expect(mine[0].m.url).toBe('/');
+      expect(await pushRows(e)).toEqual([{ status: 'sent' }]);
+      await push.tick(); expect(got.filter((g) => g.t.endpoint === e)).toHaveLength(1);                                                 // never twice
+      await keeper.post('/api/notifications/push/unsubscribe').send({ endpoint: e }).expect(200);
+      await ownerSql('UPDATE inventory.ingredients SET par_level = 0 WHERE id = $1', [ing]);
+    });
+
+    it('a device the push service has forgotten (410) is removed; a failing one is retried; a shared device follows its latest user', async () => {
+      const push = app.get(PushService);
+      const e = ep('gone'); await keeper.post('/api/notifications/push/subscribe').send({ endpoint: e, keys: keysOf }).expect(200);
+      await keeper.post('/api/notifications/push/test').expect(200);
+      push.sendFn = async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }); };
+      await push.tick();
+      expect((await keeper.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === e)).toBe(false);
+      const f = ep('flaky'); await keeper.post('/api/notifications/push/subscribe').send({ endpoint: f, keys: keysOf }).expect(200);
+      await keeper.post('/api/notifications/push/test').expect(200);
+      push.sendFn = async () => { throw Object.assign(new Error('down'), { statusCode: 503 }); };
+      await push.tick(); expect(await pushRows(f)).toEqual([{ status: 'pending' }]);                                                    // kept for a later attempt
+      // the same browser, signed in by someone from another restaurant: the endpoint moves, the first person no longer receives anything
+      await bOwner.post('/api/notifications/push/subscribe').send({ endpoint: f, keys: keysOf }).expect(200);
+      expect((await keeper.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === f)).toBe(false);
+      expect((await bOwner.get('/api/notifications/push/devices').expect(200)).body.some((d: any) => d.endpoint === f)).toBe(true);
+      await bOwner.post('/api/notifications/push/unsubscribe').send({ endpoint: f }).expect(200);
+    });
   });
 });

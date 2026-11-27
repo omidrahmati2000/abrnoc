@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Card, ColorInput, Group, SimpleGrid, Stack, Switch, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconExternalLink } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,6 +38,17 @@ export default function BrandingPage() {
   const [busy, setBusy] = useState(false);
   const [rev, setRev] = useState(0);
   useEffect(() => { if (data && !f) setF(data); }, [data, f]);
+  // the preview shows the DRAFT live: every change is sent to the menu page inside the frame (same origin only), nothing is saved until "save"
+  const frame = useRef<HTMLIFrameElement>(null);
+  const post = useCallback(() => {
+    if (!f) return;
+    frame.current?.contentWindow?.postMessage({ type: 'narenj-branding', branding: { template: f.template, accent: f.accent, logo: f.logoId, tagline: f.tagline, showImages: f.showImages } }, location.origin);
+  }, [f]);
+  useEffect(() => { post(); }, [post]);
+  useEffect(() => {
+    const on = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'narenj-preview-ready') post(); };
+    window.addEventListener('message', on); return () => window.removeEventListener('message', on);
+  }, [post]);
   const token = me.branches.find((b) => b.id === branchId)?.qr_token;
   const url = token ? `/m/${token}` : null;
   if (!f) return null;
@@ -81,11 +92,12 @@ export default function BrandingPage() {
           </Card>
           <Button size="lg" onClick={save} loading={busy} disabled={!dirty}>ذخیرهٔ ظاهر منو</Button>
         </Stack>
-        {!compact && url && (
-          <Box style={{ position: 'sticky', top: 76 }}>
-            <Text size="sm" c="dimmed" mb={6} ta="center">پیش‌نمایش (پس از ذخیره به‌روز می‌شود)</Text>
-            <Box style={{ border: '10px solid #1b1b1d', borderRadius: 38, overflow: 'hidden', background: '#000', height: 740, boxShadow: '0 20px 50px rgba(0,0,0,.25)' }}>
-              <iframe key={rev} title="پیش‌نمایش منو" src={`${url}?v=${rev}`} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
+        {url && (
+          <Box style={compact ? undefined : { position: 'sticky', top: 76 }}>
+            <Text size="sm" c="dimmed" mb={6} ta="center">پیش‌نمایش زنده — هر تغییر همان لحظه دیده می‌شود (تا ذخیره نکنید ثبت نمی‌شود)</Text>
+            {f.logoId !== (data?.logoId ?? null) && <Text size="xs" c="dimmed" mb={6} ta="center">لوگوی تازه بعد از ذخیره در پیش‌نمایش دیده می‌شود.</Text>}
+            <Box style={{ border: compact ? '6px solid #1b1b1d' : '10px solid #1b1b1d', borderRadius: compact ? 26 : 38, overflow: 'hidden', background: '#000', height: compact ? 560 : 740, maxWidth: compact ? 390 : undefined, marginInline: 'auto', boxShadow: '0 20px 50px rgba(0,0,0,.25)' }}>
+              <iframe ref={frame} key={rev} title="پیش‌نمایش منو" src={`${url}?v=${rev}`} onLoad={post} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
             </Box>
           </Box>
         )}

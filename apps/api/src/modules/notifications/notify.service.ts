@@ -3,14 +3,19 @@ import { audit } from '../../platform/audit/audit';
 import { conflict, fail, notFound } from '../../platform/http/errors';
 import type { Ctx } from '../../platform/tenancy/types';
 import { NotifyPort } from './notify.port';
+import { PushService } from './push.service';
 import { RULE_BY_KEY, RULE_TYPES, cleanParams, type NotifyEvent, type RuleType } from './rules';
 
+/** A `YYYY-MM-DD` day as the Persian calendar date people read, e.g. ۱۴۰۵/۰۹/۰۶. */
+const jalaliDay = (d: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(d + 'T12:00:00+03:30'));
 type X = Pick<Ctx, 'c' | 'user'>;
 interface RuleRow { id: string; key: string; branch_id: string | null; enabled: boolean; params: Record<string, number>; repeat_hours: number; channels: string[] }
 const fmt = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(n);
 
 @Injectable()
 export class NotifyService implements NotifyPort {
+  constructor(private push: PushService) {}
+
   // ------------------------------------------------------------------ engine
 
   /** The rule that applies in this branch: a branch-specific row wins over the restaurant-wide one. Disabled = nothing happens. */
@@ -39,6 +44,8 @@ export class NotifyService implements NotifyPort {
         [x.user.tenantId, uid, branchId, t.key, t.severity, title, body, JSON.stringify(ref)]);
       first ??= r.rows[0].id;
     }
+    // the same alert also goes to the phones/computers each of those people enabled browser notifications on
+    if (rule.channels.includes('inbox')) await this.push.enqueue(x, people, { title, body, severity: t.severity, ruleKey: t.key });
     // outside channels get ONE message per event, not one per person, and even when nobody has an inbox row (a webhook-only rule)
     if (rule.channels.includes('webhook')) {
       await x.c.query(
@@ -97,7 +104,7 @@ export class NotifyService implements NotifyPort {
       const r = await this.rule(x, 'cash.mismatch', e.branchId); if (!r) return;
       const tol = cleanParams(T('cash.mismatch'), r.params).tolerance;
       const bad = [['نقد', e.diffCash], ['کارت', e.diffCard]].filter(([, d]) => d !== null && Math.abs(d as number) > tol);
-      if (bad.length) await this.tell(x, r, T('cash.mismatch'), e.branchId, `اختلاف صندوق روز ${e.day}`, bad.map(([n, d]) => `${n}: ${(d as number) > 0 ? '+' : ''}${fmt(d as number)} تومان`).join('، ') + `. شمارنده: ${e.by}`, { day: e.day }, x.user.id);
+      if (bad.length) await this.tell(x, r, T('cash.mismatch'), e.branchId, `اختلاف صندوق روز ${jalaliDay(e.day)}`, bad.map(([n, d]) => `${n}: ${(d as number) > 0 ? '+' : ''}${fmt(d as number)} تومان`).join('، ') + `. شمارنده: ${e.by}`, { day: e.day }, x.user.id);
     }
   }
 

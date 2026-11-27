@@ -5,6 +5,7 @@ import { modals } from '@mantine/modals';
 import { IconBuildingStore, IconPlayerPause, IconPlayerPlay, IconPlus, IconSearch } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
+import { formatDate } from '@narenj/contracts';
 import { api } from '@/lib/api';
 import { toastError, toastOk } from '@/lib/notify';
 import { useSession } from '@/lib/session';
@@ -12,7 +13,7 @@ import { OneTimeSecret } from '@/components/OneTimeSecret';
 
 interface Tenant { id: string; slug: string; name: string; status: 'active' | 'suspended'; createdAt: string; branches: number; users: number; activeUsers: number }
 const fa = new Intl.NumberFormat('fa-IR');
-const day = (iso: string) => new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(iso));
+const day = (iso: string) => formatDate(iso);
 
 export default function TenantsPage() {
   const { can } = useSession();

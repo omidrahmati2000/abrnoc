@@ -12,9 +12,15 @@ import { OverviewCard } from '@/components/OverviewCard';
 interface Summary { daily: { day: string; orders: number; revenue: number }[]; top: { name: string; qty: number; gross: number }[] }
 interface AuditRow { id: number; action: string; entity: string; at: string; by: string | null; detail: Record<string, unknown> }
 const ACTION_LABEL: Record<string, string> = {
-  'order.close': 'بستن سفارش', 'order.discount': 'تخفیف', 'order.cancel': 'لغو سفارش', 'line.cancel': 'لغو قلم', 'line.cancel_started': 'لغو قلم در حال پخت',
-  'item.price_change': 'تغییر قیمت', 'item.update': 'ویرایش آیتم', 'item.create': 'آیتم جدید', 'recipe.update': 'ویرایش دستور پخت',
-  'branch_item.price': 'قیمت شعبه', 'branch_item.availability': 'موجودی/ناموجودی', 'ingredient.create': 'ماده جدید', 'ingredient.update': 'ویرایش ماده', 'variant_recipe.update': 'مصرف انبار اندازه', 'addon_recipe.update': 'مصرف انبار افزودنی', 'category.create': 'دستهٔ جدید',
+  'order.close': 'بستن سفارش', 'order.discount': 'تخفیف', 'order.cancel': 'لغو سفارش', 'order.customer': 'ثبت مشخصات مشتری روی سفارش', 'line.cancel': 'لغو قلم', 'line.cancel_started': 'لغو قلم در حال پخت',
+  'item.price_change': 'تغییر قیمت', 'item.update': 'ویرایش آیتم', 'item.create': 'آیتم جدید', 'item.options': 'ویرایش اندازه‌ها و افزودنی‌ها', 'category.create': 'دستهٔ جدید منو',
+  'recipe.update': 'ویرایش دستور پخت', 'variant_recipe.update': 'مصرف انبار اندازه', 'addon_recipe.update': 'مصرف انبار افزودنی',
+  'branch_item.price': 'قیمت ویژهٔ شعبه', 'branch_item.availability': 'موجود/ناموجود کردن آیتم',
+  'ingredient.create': 'ماده جدید در انبار', 'ingredient.update': 'ویرایش ماده انبار', 'cash.count': 'ثبت شمارش صندوق',
+  'attribute.create': 'ویژگی جدید برای آیتم‌ها', 'attribute.update': 'ویرایش ویژگی آیتم‌ها', 'branding.update': 'تغییر ظاهر منوی مشتری',
+  'notify.rule': 'تغییر قواعد اعلان', 'notify.channel_create': 'افزودن مقصد بیرونی اعلان', 'notify.channel_update': 'ویرایش مقصد بیرونی اعلان', 'notify.channel_delete': 'حذف مقصد بیرونی اعلان',
+  'role.create': 'نقش جدید', 'role.update': 'ویرایش نقش', 'role.delete': 'حذف نقش', 'role.permissions': 'تغییر دسترسی‌های نقش',
+  'user.create': 'کارمند جدید', 'user.invite': 'دعوت به مجموعه', 'user.password_change': 'تغییر گذرواژهٔ خود', 'user.password_reset': 'تعیین گذرواژهٔ جدید برای کارمند',
 };
 
 export default function DashboardPage() {
@@ -62,7 +68,7 @@ export default function DashboardPage() {
       {can('audit.view') && <Card withBorder><Text fw={600} mb="xs">رویدادهای حساس اخیر (قیمت، تخفیف، لغو، دستور پخت)</Text>
         {(audit.data ?? []).length === 0 && <Text c="dimmed" size="sm">رویداد حساسی ثبت نشده است</Text>}
         <Table.ScrollContainer minWidth={520}><Table verticalSpacing={4}><Table.Tbody>
-          {(audit.data ?? []).map((a) => <Table.Tr key={a.id}><Table.Td><Text size="xs" c="dimmed">{formatDateTime(a.at)}</Text></Table.Td><Table.Td>{a.by ?? '—'}</Table.Td><Table.Td><Badge variant="light" color="gray">{ACTION_LABEL[a.action] ?? a.action}</Badge></Table.Td></Table.Tr>)}
+          {(audit.data ?? []).map((a) => <Table.Tr key={a.id}><Table.Td><Text size="xs" c="dimmed">{formatDateTime(a.at)}</Text></Table.Td><Table.Td>{a.by ?? '—'}</Table.Td><Table.Td><Badge variant="light" color="gray">{ACTION_LABEL[a.action] ?? 'تغییر در سامانه'}</Badge></Table.Td></Table.Tr>)}
         </Table.Tbody></Table></Table.ScrollContainer></Card>}
     </Stack>
   );

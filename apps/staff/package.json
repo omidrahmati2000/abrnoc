@@ -8,21 +8,22 @@
     "start": "next start"
   },
   "dependencies": {
+    "@mantine/charts": "^9.8.2",
     "@mantine/core": "^9.8.2",
     "@mantine/hooks": "^9.8.2",
+    "@mantine/modals": "^9.8.2",
     "@mantine/notifications": "^9.8.2",
+    "@narenj/contracts": "*",
     "@tabler/icons-react": "^3.53.0",
     "@tanstack/react-query": "^5.108.4",
+    "jalaali-js": "^2.0.1",
     "next": "^16.4.6",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vazirmatn": "^33.0.3",
-    "@narenj/contracts": "*",
-    "@mantine/modals": "^9.8.2",
-    "@mantine/charts": "^9.8.2",
+    "react-easy-crop": "^5.4.0",
     "recharts": "^3.0.0",
-    "qrcode.react": "^4.2.0",
-    "react-easy-crop": "^5.4.0"
+    "vazirmatn": "^33.0.3"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

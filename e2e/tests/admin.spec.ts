@@ -49,7 +49,13 @@ test('operator creates a tenant, owner signs in, operator suspends it', async ({
     await sp.getByLabel('نام کاربری').fill(user); await sp.getByLabel('گذرواژه').fill(pass);
     await sp.getByRole('button', { name: 'ورود' }).click();
   };
-  await loginAs(ownerUser, temp);
+  // sign-in is rate-limited per address on purpose, so after a busy minute of earlier tests wait like a person would and try again
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await loginAs(ownerUser, temp);
+    const left = await Promise.race([sp.waitForURL((u) => !u.pathname.startsWith('/login')).then(() => true), sp.getByText('تلاش‌های ناموفق زیاد بود').waitFor({ timeout: 20_000 }).then(() => false)]).catch(() => false);
+    if (left) break;
+    await sp.waitForTimeout(20_000);
+  }
   await sp.waitForURL((u) => !u.pathname.startsWith('/login'));
   expect((await (await sp.request.get('/api/auth/me')).json()).restaurant).toContain('کافه آزمون');
 

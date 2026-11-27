@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, Group, NumberInput, Progress, ScrollArea, S
 import { BarChart } from '@mantine/charts';
 import { IconArrowRight, IconPencil } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MOVEMENT_LABEL, UNIT_LABEL, formatDateTime, formatNumber, type StockInsights, type Unit } from '@narenj/contracts';
+import { MOVEMENT_LABEL, UNIT_LABEL, formatDateTime, formatDay, formatNumber, type StockInsights, type Unit } from '@narenj/contracts';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useIsMobile } from '@/lib/responsive';
@@ -76,7 +76,7 @@ export default function IngredientReportPage({ params }: { params: Promise<{ id:
       <Card withBorder>
         <Text fw={600} mb="xs">حرکت روزانه ({unit})</Text>
         {data.daily.length === 0 ? <Text c="dimmed" size="sm">در این بازه حرکتی نیست.</Text> :
-          <BarChart h={220} dir="ltr" data={data.daily.map((d) => ({ روز: d.day.slice(5).replace('-', '/'), مصرف: Math.round(d.consumed * 10) / 10, ضایعات: Math.round(d.wasted * 10) / 10, ورود: Math.round(d.received * 10) / 10 }))} dataKey="روز" type="stacked"
+          <BarChart h={220} dir="ltr" data={data.daily.map((d) => ({ روز: formatDay(d.day), مصرف: Math.round(d.consumed * 10) / 10, ضایعات: Math.round(d.wasted * 10) / 10, ورود: Math.round(d.received * 10) / 10 }))} dataKey="روز" type="stacked"
             series={[{ name: 'مصرف', color: 'orange.6' }, { name: 'ضایعات', color: 'red.6' }, { name: 'ورود', color: 'teal.6' }]} tickLine="y" withLegend />}
       </Card>
 

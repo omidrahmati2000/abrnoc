@@ -1,19 +1,17 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { ALLERGEN_LABEL, TAG_LABEL, formatNumber, type Allergen, type ItemTag, type PublicMenu } from '@narenj/contracts';
 
-type Item = PublicMenu['categories'][number]['items'][number];
+import { SheetFrame } from './SheetFrame';
+import { defaultVariant, unitPrice, type CartLine, type Item } from '../lib-cart';
 
 /** Detail page for one dish (opt-in per item): bottom sheet on phones, centred dialog on larger screens. */
-export function ItemSheet({ item, defs, showImage, onClose }: { item: Item; defs: NonNullable<PublicMenu['attributeDefs']>; showImage: boolean; onClose: () => void }) {
-  const closeBtn = useRef<HTMLButtonElement>(null);
+export function ItemSheet({ item, defs, showImage, onClose, onAdd }: { item: Item; defs: NonNullable<PublicMenu['attributeDefs']>; showImage: boolean; onClose: () => void; onAdd: (l: CartLine) => void }) {
   const d = item.details ?? {};
-  useEffect(() => {
-    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey); closeBtn.current?.focus();
-    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
-  }, [onClose]);
+  const [variantId, setVariantId] = useState<string | null>(defaultVariant(item));
+  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [qty, setQty] = useState(1);
+  const unit = unitPrice(item, { variantId, addonIds });
   const meta = [
     d.calories != null && { k: 'انرژی', v: `${formatNumber(d.calories)} کیلوکالری` },
     d.prepMin != null && { k: 'زمان آماده‌سازی', v: `${formatNumber(d.prepMin)} دقیقه` },
@@ -29,10 +27,9 @@ export function ItemSheet({ item, defs, showImage, onClose }: { item: Item; defs
   });
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={item.name} onClick={(e) => e.stopPropagation()}>
-        <span className="grab" aria-hidden="true" />
-        <button ref={closeBtn} className="sheet-close" onClick={onClose} aria-label="بستن"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+    <SheetFrame label={item.name} onClose={onClose}>
+      {(close) => (
+        <>
         {showImage && item.image && <div className="sheet-img"><img src={`/api/public/media/${item.image}`} alt={item.name} decoding="async" /></div>}
         <div className="sheet-body">
           <div className="sheet-head">
@@ -42,13 +39,24 @@ export function ItemSheet({ item, defs, showImage, onClose }: { item: Item; defs
           {!item.available && <p className="unavail">در حال حاضر ناموجود است</p>}
           {(d.tags?.length ?? 0) > 0 && <div className="tags">{d.tags!.map((t: ItemTag) => <span key={t} className={`tag tag-${t}`}>{TAG_LABEL[t]}</span>)}</div>}
           {(d.long || item.description) && <p className="long">{d.long || item.description}</p>}
-          {item.variants.length > 1 && <section><h4>اندازه‌ها</h4><ul className="opts">{item.variants.map((v) => <li key={v.id}><span>{v.name}{v.isDefault && <em>پیش‌فرض</em>}</span><b>{formatNumber(v.price)}<small>تومان</small></b></li>)}</ul></section>}
-          {item.addons.length > 0 && <section><h4>افزودنی‌ها (اختیاری)</h4><ul className="opts">{item.addons.map((a) => <li key={a.id}><span>{a.name}</span><b>+{formatNumber(a.price)}<small>تومان</small></b></li>)}</ul></section>}
+          {item.variants.length > 1 && <section><h4>اندازه</h4><ul className="opts pick" role="radiogroup" aria-label="اندازه">{item.variants.map((v) => <li key={v.id}><button type="button" role="radio" aria-checked={variantId === v.id} className={variantId === v.id ? 'on' : ''} onClick={() => setVariantId(v.id)} disabled={!item.available}><span className="mark" aria-hidden="true" /><span className="lbl">{v.name}{v.isDefault && <em>پیش‌فرض</em>}</span><b>{formatNumber(v.price)}<small>تومان</small></b></button></li>)}</ul></section>}
+          {item.addons.length > 0 && <section><h4>افزودنی‌ها (اختیاری)</h4><ul className="opts pick" aria-label="افزودنی‌ها">{item.addons.map((a) => <li key={a.id}><button type="button" role="checkbox" aria-checked={addonIds.includes(a.id)} className={`chk${addonIds.includes(a.id) ? ' on' : ''}`} onClick={() => setAddonIds(addonIds.includes(a.id) ? addonIds.filter((x) => x !== a.id) : [...addonIds, a.id])} disabled={!item.available}><span className="mark" aria-hidden="true" /><span className="lbl">{a.name}</span><b>+{formatNumber(a.price)}<small>تومان</small></b></button></li>)}</ul></section>}
           {[...meta, ...extra].length > 0 && <dl className="meta">{[...meta, ...extra].map((m) => <div key={m.k}><dt>{m.k}</dt><dd>{m.v}</dd></div>)}</dl>}
           {(d.ingredients?.length ?? 0) > 0 && <section><h4>مواد تشکیل‌دهنده</h4><ul className="ing">{d.ingredients!.map((i) => <li key={i}>{i}</li>)}</ul></section>}
           {(d.allergens?.length ?? 0) > 0 && <section className="allergens"><h4>آلرژن‌ها</h4><p>این غذا ممکن است شامل <b>{d.allergens!.map((a: Allergen) => ALLERGEN_LABEL[a]).join('، ')}</b> باشد. در صورت حساسیت به گارسون اطلاع دهید.</p></section>}
         </div>
-      </div>
-    </div>
+          {item.available && (
+            <div className="sheet-foot">
+              <div className="stepper" role="group" aria-label="تعداد">
+                <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="کمتر" disabled={qty <= 1}>−</button>
+                <output aria-live="polite">{formatNumber(qty)}</output>
+                <button type="button" onClick={() => setQty(Math.min(99, qty + 1))} aria-label="بیشتر">+</button>
+              </div>
+              <button type="button" className="add-btn" onClick={() => { onAdd({ itemId: item.id, variantId, addonIds, qty }); close(); }}>افزودن به سبد · {formatNumber(unit * qty)} <small>تومان</small></button>
+            </div>
+          )}
+        </>
+      )}
+    </SheetFrame>
   );
 }

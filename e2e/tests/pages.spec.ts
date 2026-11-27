@@ -29,3 +29,14 @@ test('the storekeeper and the waiter see only their own menus', async ({ browser
   await expect(w.page.getByRole('link', { name: 'کارکنان' })).toHaveCount(0);
   await w.ctx.close();
 });
+
+test('the bell offers browser notifications for this device (turning them on needs the browser\'s own permission)', async ({ browser }) => {
+  const o = await signIn(browser, 'owner', { viewport: { width: 1280, height: 900 } });
+  await o.page.getByRole('button', { name: /اعلان‌ها/ }).first().click();
+  const panel = o.page.getByRole('dialog');
+  await expect(panel.getByText('اعلان روی همین دستگاه')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'روشن کردن اعلان' }).or(panel.getByText(/پشتیبانی نمی‌کند|مجاز/))).toBeVisible();
+  const key = await (await o.page.request.get('/api/notifications/push/key')).json();
+  expect(key.enabled).toBe(true); expect(key.publicKey.length).toBeGreaterThan(40);                       // the server has its own VAPID key
+  await o.ctx.close();
+});

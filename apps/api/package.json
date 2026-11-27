@@ -24,6 +24,7 @@
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "web-push": "3.6.7",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
@@ -35,6 +36,7 @@
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.4",
     "@types/supertest": "^6.0.3",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "jest": "^30.5.2",
     "supertest": "^7.1.1",

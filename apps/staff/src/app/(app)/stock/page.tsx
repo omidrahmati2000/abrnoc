@@ -12,6 +12,8 @@ import { useStock } from '@/lib/hooks';
 import { useIsMobile } from '@/lib/responsive';
 import { toastError, toastOk } from '@/lib/notify';
 import { Sheet } from '@/components/Sheet';
+import { InfiniteSentinel } from '@/components/InfiniteSentinel';
+import { JalaliDateInput } from '@/components/JalaliDateInput';
 
 type Kind = 'receipt' | 'waste' | 'adjustment';
 const KIND_TITLE: Record<Kind, string> = { receipt: 'ثبت ورود کالا', waste: 'ثبت ضایعات', adjustment: 'اصلاح موجودی (شمارش)' };
@@ -44,7 +46,7 @@ export default function StockPage() {
   const [hTo, setHTo] = useState('');
   const PAGE = 40;
   const history = useInfiniteQuery({
-    queryKey: ['movements', branchId, hIng, hKind, hFrom, hTo], enabled: canHistory, refetchInterval: 20_000,
+    queryKey: ['movements', branchId, hIng, hKind, hFrom, hTo], enabled: canHistory, staleTime: 30_000,          // old movements do not change: no timer that would re-read every page that was scrolled in
     initialPageParam: null as { at: string; id: string } | null,
     queryFn: ({ pageParam }) => api<StockMovement[]>(`/stock/movements?limit=${PAGE}${hIng ? `&ingredientId=${hIng}` : ''}${hKind ? `&kind=${hKind}` : ''}${hFrom ? `&from=${hFrom}` : ''}${hTo ? `&to=${hTo}` : ''}${pageParam ? `&before=${encodeURIComponent(pageParam.at)}&beforeId=${pageParam.id}` : ''}`),
     getNextPageParam: (last) => (last.length === PAGE ? { at: last[last.length - 1].at, id: last[last.length - 1].id } : undefined),
@@ -108,8 +110,8 @@ export default function StockPage() {
           <Group gap="xs" mb="sm" align="flex-end" wrap="wrap">
             <Select size="sm" searchable clearable aria-label="فیلتر ماده" placeholder="همهٔ مواد" comboboxProps={{ zIndex: 400 }} data={rows.map((r) => ({ value: r.id, label: r.name }))} value={hIng} onChange={setHIng} />
             <Select size="sm" clearable aria-label="فیلتر نوع حرکت" placeholder="همهٔ حرکت‌ها" comboboxProps={{ zIndex: 400 }} data={Object.entries(MOVEMENT_LABEL).map(([value, label]) => ({ value, label }))} value={hKind} onChange={setHKind} />
-            <TextInput size="sm" type="date" label="از روز" value={hFrom} max={hTo || undefined} onChange={(e) => setHFrom(e.currentTarget.value)} />
-            <TextInput size="sm" type="date" label="تا روز" value={hTo} min={hFrom || undefined} onChange={(e) => setHTo(e.currentTarget.value)} />
+            <JalaliDateInput label="از روز" clearable value={hFrom} max={hTo || undefined} onChange={setHFrom} />
+            <JalaliDateInput label="تا روز" clearable value={hTo} min={hFrom || undefined} onChange={setHTo} />
           </Group>
           {moves.length === 0 && <Text c="dimmed" ta="center" py="lg">{history.isLoading ? 'در حال بارگذاری…' : 'حرکتی با این فیلتر پیدا نشد'}</Text>}
           {mobile ? (
@@ -130,7 +132,7 @@ export default function StockPage() {
                   <Table.Td>{m.by}</Table.Td><Table.Td><Text size="xs" c="dimmed">{m.reason}</Text></Table.Td>
                 </Table.Tr>))}</Table.Tbody></Table></Card>
           )}
-          {history.hasNextPage && <Group justify="center" mt="sm"><Button variant="default" onClick={() => history.fetchNextPage()} loading={history.isFetchingNextPage}>نمایش حرکت‌های قدیمی‌تر</Button></Group>}
+          <InfiniteSentinel hasMore={!!history.hasNextPage} loading={history.isFetchingNextPage} onMore={() => history.fetchNextPage()} count={moves.length} />
         </Tabs.Panel>}
       </Tabs>
       <Sheet opened={!!newIng} onClose={() => setNewIng(null)} title="ماده جدید در انبار" size="sm">

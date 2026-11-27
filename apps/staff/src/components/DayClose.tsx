@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, Group, NumberInput, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { JalaliDateInput } from './JalaliDateInput';
 import { PAY_LABEL, formatNumber, formatTime, formatToman, type DayClose as Report, type PaidByMethod } from '@narenj/contracts';
 import { api } from '@/lib/api';
 import { toastError, toastOk } from '@/lib/notify';
@@ -31,7 +32,7 @@ export function DayClose() {
     <Stack gap="sm">
       <Group justify="space-between" align="flex-end">
         <div><Title order={4}>بستن صندوق — {branchName}</Title><Text size="xs" c="dimmed">{r?.scope === 'mine' ? 'فقط صورتحساب‌هایی که با حساب شما بسته شده‌اند' : 'همهٔ صندوق‌داران این شعبه'}</Text></div>
-        <TextInput type="date" size="sm" aria-label="روز" value={day} max={today()} onChange={(e) => e.currentTarget.value && setDay(e.currentTarget.value)} />
+        <JalaliDateInput ariaLabel="روز" value={day} max={today()} onChange={(v) => v && setDay(v)} />
       </Group>
       {q.isError && <Alert color="red" variant="light">گزارش بارگذاری نشد.</Alert>}
       {r && (

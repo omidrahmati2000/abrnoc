@@ -22,6 +22,16 @@ const pending = new Map<string, { k: string; id?: string }>();
 const listeners = new Set<() => void>();
 const setStatus = (s: Status) => { if (s !== status) { status = s; listeners.forEach((l) => l()); } };
 
+/**
+ * A change tells the screens to re-read. Long histories (closed orders, stock movements) that were scrolled through page by page are only marked stale,
+ * never re-read page by page on every event: they refresh when opened again, so a busy shift never re-downloads a long list.
+ */
+const isHistory = (key: readonly unknown[]) => key[0] === 'movements' || (key[0] === 'orders' && key[2] === 'closed');
+function refresh(client: QueryClient, k: string) {
+  void client.invalidateQueries({ queryKey: [k], predicate: (q) => !isHistory(q.queryKey) });
+  void client.invalidateQueries({ queryKey: [k], predicate: (q) => isHistory(q.queryKey), refetchType: 'none' });
+}
+
 export const SAFETY_POLL_MS = 60_000;
 
 function flush() {
@@ -32,10 +42,10 @@ function flush() {
     if (m.k === 'resync') { void client.invalidateQueries(); return; }
     if (m.k === 'order') {
       if (m.id) void client.invalidateQueries({ queryKey: ['order', m.id] });
-      for (const k of ['orders', 'day-close', 'summary', 'my-report', 'staff-report']) void client.invalidateQueries({ queryKey: [k] });   // closing a bill also moves the reports
+      for (const k of ['orders', 'day-close', 'summary', 'my-report', 'staff-report']) refresh(client, k);   // closing a bill also moves the reports
     }
     else if (m.k === 'kitchen') void client.invalidateQueries({ queryKey: ['kitchen'] });
-    else if (m.k === 'stock') for (const k of ['stock', 'movements', 'insights']) void client.invalidateQueries({ queryKey: [k] });
+    else if (m.k === 'stock') for (const k of ['stock', 'movements', 'insights']) refresh(client, k);
     else if (m.k === 'menu') void client.invalidateQueries({ queryKey: ['menu'] });
     else if (m.k === 'notify') void client.invalidateQueries({ queryKey: ['notifications'] });          // a message for THIS person
   }
