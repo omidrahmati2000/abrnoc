@@ -90,6 +90,8 @@ Production is a separate file (`compose.prod.yml`) on purpose. Unsafe settings a
 
 Backups live on the same server: copy them off it yourself. Restore has been rehearsed twice on a local production stack (create a tenant, restore an earlier dump, tenant gone, operator login intact); test output of the suites is kept in `docs/evidence/`. Do not change `POSTGRES_PASSWORD` after the first start, Postgres will no longer let the app in.
 
+Type-check everything from a fresh clone: `npm ci && npm run typecheck` (it builds `packages/contracts` first; the apps import it).
+
 Without Docker: `npm install`, start any Postgres 17, export `DATABASE_URL`, `MIGRATE_DATABASE_URL`, `APP_DB_PASSWORD`, then `npm run build:contracts && npm run migrate && npm run seed && npm run dev:api` (and `dev:staff`, `dev:menu`, `dev:admin`).
 
 ### Tests

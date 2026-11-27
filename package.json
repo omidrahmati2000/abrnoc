@@ -18,6 +18,7 @@
     "seed": "npm run seed -w apps/api",
     "test": "npm test -w apps/api",
     "build:contracts": "npm run build -w packages/contracts",
+    "typecheck": "npm run build:contracts && tsc --noEmit -p apps/api && tsc --noEmit -p apps/staff && tsc --noEmit -p apps/menu && tsc --noEmit -p apps/admin",
     "test:docker": "./scripts/test.sh",
     "test:e2e": "npm test -w e2e"
   }
