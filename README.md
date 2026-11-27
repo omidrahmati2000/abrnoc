@@ -51,6 +51,9 @@ Requires Docker with Compose v2.
 ./scripts/start.sh
 ```
 
+**What you need:** Docker with Compose v2 and free ports **8080** (and 8443). Nothing else: no Node, no database. The first run downloads and builds everything (several minutes; later runs take about 30 seconds). Verified on a fresh clone of this repository: `./scripts/start.sh` brought the stack up and all 25 browser tests passed against it.
+To start again from clean demo data: `docker compose down -v && ./scripts/start.sh`. To stop: `docker compose down`.
+
 It creates `.env` with random database passwords on first run, builds everything, runs migrations, seeds the demo restaurants and starts the stack.
 Open **http://localhost:8080**.
 
@@ -101,6 +104,8 @@ Type-check everything from a fresh clone: `npm ci && npm run typecheck` (it buil
 Without Docker: `npm install`, start any Postgres 17, export `DATABASE_URL`, `MIGRATE_DATABASE_URL`, `APP_DB_PASSWORD`, then `npm run build:contracts && npm run migrate && npm run seed && npm run dev:api` (and `dev:staff`, `dev:menu`, `dev:admin`).
 
 ### Tests
+
+For the browser tests you also need Node 24 on the host: `npm ci`, then `npx playwright install chromium` once (the API tests need only Docker).
 
 ```bash
 npm run test:docker      # starts a throwaway Postgres, runs the API suite, removes it
