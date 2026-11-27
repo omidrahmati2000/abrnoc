@@ -21,7 +21,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try {
     res = await fetch(`/api${path}`, {
       method: opts.method ?? (opts.body ? 'POST' : 'GET'),
-      headers: { 'content-type': 'application/json', ...((opts.branchId ?? activeBranch) ? { 'x-branch-id': (opts.branchId ?? activeBranch)! } : {}) },
+      // the branch header never goes with sign-in, sign-out or the account itself: right after another person signed out in the same tab, a leftover branch of THAT person
+      // would make the server answer "no access to this branch" to the next person's sign-in
+      headers: { 'content-type': 'application/json', ...(!path.startsWith('/auth/') && (opts.branchId ?? activeBranch) ? { 'x-branch-id': (opts.branchId ?? activeBranch)! } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       credentials: 'same-origin',
       // a phone on a dead wifi can wait a minute for nothing; after 10 s treat it as offline (writes are idempotent, so retrying is safe)

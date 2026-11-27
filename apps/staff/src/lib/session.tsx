@@ -37,7 +37,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       switchRestaurant: async (userId) => { await api('/auth/switch', { body: { userId } }); snapClear(); stopRealtime(); qc.clear(); window.location.assign('/'); },
       answerInvitation: async (userId, accept) => { await api(`/auth/invitations/${userId}/${accept ? 'accept' : 'decline'}`, { method: 'POST' }); await qc.invalidateQueries({ queryKey: ['me'] }); },
       setBranch: (id) => { try { localStorage.setItem('branch', id); } catch { /* ignore */ } setActiveBranch(id); setChosen(id); qc.invalidateQueries(); },
-      logout: async () => { await api('/auth/logout', { method: 'POST' }).catch(() => undefined); snapClear(); stopQueue(); stopRealtime(); qc.clear(); router.replace('/login'); },
+      logout: async () => { await api('/auth/logout', { method: 'POST' }).catch(() => undefined); setActiveBranch(null); try { localStorage.removeItem('branch'); } catch { /* ignore */ } snapClear(); stopQueue(); stopRealtime(); qc.clear(); router.replace('/login'); },
     };
   }, [me, chosen, qc, router]);
 

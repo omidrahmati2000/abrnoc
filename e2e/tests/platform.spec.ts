@@ -82,3 +82,21 @@ test('the restaurant\'s own attributes appear in the item editor, and a sent ord
   await expect(card).toContainText('باید آماده شود تا');                                                  // the promise the kitchen is held to
   await Promise.all([owner.ctx.close(), cashier.ctx.close(), kitchen.ctx.close()]);
 });
+
+test('signing out and signing in as someone else in the same tab works (no "no access to this branch" from the previous person\'s branch)', async ({ browser }) => {
+  const o = await signIn(browser, 'owner', DESK);                                                          // the owner works in a branch the partner does not have
+  await o.page.getByRole('button', { name: 'خروج' }).click();
+  await o.page.waitForURL(/\/login/);
+  for (let attempt = 0; attempt < 4; attempt++) {                                                          // sign-in is rate-limited on purpose: after a busy minute, wait like a person
+    await o.page.getByLabel('نام کاربری').fill('partner');
+    await o.page.getByLabel('گذرواژه').fill('narenj-demo');
+    await o.page.getByRole('button', { name: 'ورود' }).click();
+    const left = await Promise.race([o.page.waitForURL((u) => !u.pathname.startsWith('/login')).then(() => true), o.page.getByText('تلاش‌های ناموفق زیاد بود').waitFor({ timeout: 20_000 }).then(() => false)]).catch(() => false);
+    if (left) break;
+    await o.page.waitForTimeout(20_000);
+  }
+  await o.page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await expect(o.page.getByText('به این شعبه دسترسی ندارید')).toHaveCount(0);
+  await expect(o.page.getByText(/رستوران نارنج|کافه آرام/).first()).toBeVisible();
+  await o.ctx.close();
+});
