@@ -21,18 +21,18 @@ export function SheetFrame({ label, onClose, children }: { label: string; onClos
   useEffect(() => {
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSmoothly(); };
-    window.addEventListener('keydown', onKey); closeBtn.current?.focus();
+    window.addEventListener('keydown', onKey); closeBtn.current?.focus({ preventScroll: true });
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
   }, [closeSmoothly]);
 
   useEffect(() => {
     const el = sheet.current; if (!el) return;
     let y0 = 0, t0 = 0, dy = 0, tracking = false, dragging = false;
-    const start = (y: number) => { y0 = y; t0 = Date.now(); dy = 0; tracking = el.scrollTop <= 0; dragging = false; };
+    const start = (y: number) => { y0 = y; t0 = Date.now(); dy = 0; tracking = el.scrollTop <= 2; dragging = false; };
     const move = (y: number, e: Event) => {
       if (!tracking) return;
       dy = y - y0;
-      if (!dragging && dy > 6 && el.scrollTop <= 0) dragging = true;
+      if (!dragging && dy > 6 && el.scrollTop <= 2) dragging = true;
       if (!dragging) { if (dy < -6) tracking = false; return; }
       if (e.cancelable) e.preventDefault();
       setDrag({ y: Math.max(0, dy), active: true });
@@ -47,13 +47,17 @@ export function SheetFrame({ label, onClose, children }: { label: string; onClos
     const ts = (e: TouchEvent) => start(e.touches[0].clientY), tm = (e: TouchEvent) => move(e.touches[0].clientY, e);
     el.addEventListener('touchstart', ts, { passive: true }); el.addEventListener('touchmove', tm, { passive: false });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
-    const pd = (e: PointerEvent) => { if (e.pointerType === 'touch') return; if (!(e.target as HTMLElement).closest('.grab, .sheet-img')) return; el.setPointerCapture(e.pointerId); start(e.clientY); };
+    // a mouse or pen drags the handle and the photo; the move/up listeners live on the window for the length of the drag, so letting go outside the sheet still ends it
     const pm = (e: PointerEvent) => { if (e.pointerType !== 'touch') move(e.clientY, e); };
-    const pu = (e: PointerEvent) => { if (e.pointerType !== 'touch') end(); };
-    el.addEventListener('pointerdown', pd); el.addEventListener('pointermove', pm); el.addEventListener('pointerup', pu); el.addEventListener('pointercancel', pu);
+    const pu = (e: PointerEvent) => { if (e.pointerType === 'touch') return; window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); end(); };
+    const pd = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || !(e.target as HTMLElement).closest('.grab, .sheet-img')) return;
+      start(e.clientY); window.addEventListener('pointermove', pm); window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
+    };
+    el.addEventListener('pointerdown', pd);
     return () => {
       el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
-      el.removeEventListener('pointerdown', pd); el.removeEventListener('pointermove', pm); el.removeEventListener('pointerup', pu); el.removeEventListener('pointercancel', pu);
+      el.removeEventListener('pointerdown', pd); window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu);
     };
   }, [closeSmoothly]);
 

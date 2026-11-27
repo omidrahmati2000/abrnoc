@@ -30,7 +30,7 @@ export function ItemSheet({ item, defs, showImage, onClose, onAdd }: { item: Ite
     <SheetFrame label={item.name} onClose={onClose}>
       {(close) => (
         <>
-        {showImage && item.image && <div className="sheet-img"><img src={`/api/public/media/${item.image}`} alt={item.name} decoding="async" /></div>}
+        {showImage && item.image && <div className="sheet-img"><img draggable={false} src={`/api/public/media/${item.image}`} alt={item.name} decoding="async" /></div>}
         <div className="sheet-body">
           <div className="sheet-head">
             <h3>{item.name}</h3>

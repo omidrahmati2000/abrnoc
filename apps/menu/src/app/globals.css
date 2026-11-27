@@ -196,3 +196,5 @@ html, body { max-width: 100%; overflow-x: clip; }
 .sheet-body.cart { padding-top: 62px; }
 .sheet-body.cart .sheet-head { align-items: center; }
 .t-ivory .sheet-close { background: rgba(42, 33, 27, .55); }
+/* the dish photo is a drag handle for the sheet: the browser must not start dragging the picture itself (that cancels the pointer) */
+.sheet-img img { -webkit-user-drag: none; user-select: none; pointer-events: none; }

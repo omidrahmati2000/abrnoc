@@ -45,6 +45,7 @@ test('the dish sheet slides away smoothly when you tap outside or drag it down',
   await expect(sheet).toHaveCount(0);
   await page.getByRole('button', { name: 'افزودن لاته به سبد' }).click();
   await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);                                                      // the opening slide has finished (a moving target cannot be grabbed)
   const img = await page.locator('.sheet-img').boundingBox();
   await page.mouse.move(img!.x + 100, img!.y + 40); await page.mouse.down();
   await page.mouse.move(img!.x + 100, img!.y + 120, { steps: 5 });
