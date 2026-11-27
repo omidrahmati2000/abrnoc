@@ -27,7 +27,7 @@ export class PublicMenuController {
     const now = Date.now();
     if (hit && now - hit.at < this.ttl()) return hit.value;
     if (hit?.pending) return hit.pending;                          // coalesce concurrent misses into one query
-    const pending = this.db.pool.query('SELECT catalog.public_menu($1) AS m, catalog.public_attributes($1) AS a', [token]).then(({ rows }) => {
+    const pending = this.db.pool.query('SELECT catalog.public_menu($1) AS m, catalog.public_attributes($1) AS a, inventory.public_ingredients($1) AS g', [token]).then(({ rows }) => {
       const value = rows[0]?.m ?? null;
       // the restaurant's own attributes (and prep time) ride along with each item; only the ones it chose to show customers
       if (value && rows[0].a) {
@@ -38,6 +38,11 @@ export class PublicMenuController {
           if (x && Object.keys(x.attrs).length) it.attributes = x.attrs;
           if (x?.prep != null && it.details) it.details = { ...it.details, prepMin: x.prep };
         }
+      }
+      // a dish set to "ingredients from the recipe" lists the recipe lines the owner marked visible (nothing when none is); the others keep their own typed list
+      if (value && rows[0].g) {
+        const g = rows[0].g as Record<string, string[]>;
+        for (const c of value.categories ?? []) for (const it of c.items ?? []) if (it.details?.ingredientsMode === 'recipe') it.details = { ...it.details, ingredients: g[it.id] ?? [] };
       }
       if (value) {
         if (this.cache.size >= PublicMenuController.MAX_ENTRIES) this.cache.delete(this.cache.keys().next().value as string);

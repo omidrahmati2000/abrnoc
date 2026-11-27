@@ -254,15 +254,15 @@ export class InventoryService implements InventoryPort {
   // ---- recipes (inventory owns them; the menu item itself is validated through the catalog port) ----
   async getRecipe(x: Ctx, menuItemId: string) {
     const { rows } = await x.c.query(
-      `SELECT r.ingredient_id, i.name, i.unit, r.qty FROM recipe_lines r JOIN ingredients i ON i.id = r.ingredient_id WHERE r.menu_item_id = $1 ORDER BY i.name`, [menuItemId]);
-    return rows.map((r) => ({ ingredientId: r.ingredient_id, name: r.name, unit: r.unit, qty: Number(r.qty) }));
+      `SELECT r.ingredient_id, i.name, i.unit, r.qty, r.show_to_customer FROM recipe_lines r JOIN ingredients i ON i.id = r.ingredient_id WHERE r.menu_item_id = $1 ORDER BY i.name`, [menuItemId]);
+    return rows.map((r) => ({ ingredientId: r.ingredient_id, name: r.name, unit: r.unit, qty: Number(r.qty), showToCustomer: r.show_to_customer }));
   }
-  async setRecipe(x: Ctx, menuItemId: string, lines: { ingredientId: string; qty: number }[]) {
+  async setRecipe(x: Ctx, menuItemId: string, lines: { ingredientId: string; qty: number; showToCustomer?: boolean }[]) {
     if (!(await this.catalog.exists(x, menuItemId))) return notFound('آیتم منو');
     await this.recipeLockExclusive(x);
     await x.c.query('DELETE FROM recipe_lines WHERE menu_item_id = $1', [menuItemId]);
     for (const l of lines) {
-      await x.c.query('INSERT INTO recipe_lines (tenant_id, menu_item_id, ingredient_id, qty) VALUES ($1,$2,$3,$4)', [x.user.tenantId, menuItemId, l.ingredientId, l.qty]);
+      await x.c.query('INSERT INTO recipe_lines (tenant_id, menu_item_id, ingredient_id, qty, show_to_customer) VALUES ($1,$2,$3,$4,$5)', [x.user.tenantId, menuItemId, l.ingredientId, l.qty, l.showToCustomer ?? true]);
     }
     // Already-consumed stock is untouched: the ledger holds its own snapshot of what each order used.
     await audit(x, 'recipe.update', 'menu_item', menuItemId, { lines });

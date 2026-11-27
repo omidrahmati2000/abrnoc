@@ -23,7 +23,6 @@ export const PatchAttr = z.object({
 /** Ready-made definitions an owner can add with one click; they are just ordinary definitions afterwards. */
 export const PRESETS: Omit<AttrDef, 'id' | 'active' | 'sort'>[] = [
   { key: 'spice_level', label: 'میزان تندی', type: 'select', unit: '', customerVisible: true, options: [{ value: 'mild', label: 'ملایم' }, { value: 'medium', label: 'متوسط' }, { value: 'hot', label: 'تند' }] },
-  { key: 'halal', label: 'حلال', type: 'boolean', unit: '', customerVisible: true, options: [] },
   { key: 'vegan', label: 'گیاهی (وگان)', type: 'boolean', unit: '', customerVisible: true, options: [] },
   { key: 'served', label: 'سرو', type: 'select', unit: '', customerVisible: true, options: [{ value: 'hot', label: 'گرم' }, { value: 'cold', label: 'سرد' }, { value: 'room', label: 'معمولی' }] },
   { key: 'caffeine_mg', label: 'کافئین', type: 'number', unit: 'mg', customerVisible: true, options: [] },

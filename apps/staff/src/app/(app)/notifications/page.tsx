@@ -54,9 +54,13 @@ function RuleCard({ type, who, onSaved }: { type: AlertType; who: { group: strin
       </Group>
       {r.enabled && (
         <Stack gap="sm" mt="sm">
-          {type.params.map((p) => (
-            <NumberInput hideControls key={p.name} size="md" inputMode="decimal" label={p.label} description={p.unit} min={p.min} max={p.max} value={r.params[p.name] ?? p.default} onChange={(v) => setR({ ...r, params: { ...r.params, [p.name]: Number(v) } })} />
-          ))}
+          {type.params.map((p) => {
+            const k = p.displayScale ?? 1;                                  // e.g. a stored 0.5 is shown (and typed) as 50
+            return (
+              <NumberInput hideControls key={p.name} size="md" inputMode="decimal" label={p.label} description={p.example} min={p.min * k} max={p.max * k}
+                rightSection={<Text size="xs" c="dimmed" pe={8} style={{ whiteSpace: 'nowrap' }}>{p.unit}</Text>} rightSectionWidth={p.unit.length * 7 + 24}
+                value={Math.round((r.params[p.name] ?? p.default) * k * 100) / 100} onChange={(v) => setR({ ...r, params: { ...r.params, [p.name]: Number(v) / k } })} />);
+          })}
           {type.stateful && <NumberInput hideControls size="md" inputMode="numeric" label="هر چند ساعت تا وقتی درست نشده یادآوری شود (۰ = یک‌بار)" min={0} max={720} value={r.repeatHours} onChange={(v) => setR({ ...r, repeatHours: Number(v) })} />}
           <MultiSelect size="md" label="چه کسانی خبردار شوند" placeholder="نقش یا فرد را انتخاب کنید" searchable data={who} comboboxProps={{ zIndex: 400 }} value={value}
             onChange={(v) => setR({ ...r, recipients: v.map((s) => ({ kind: s.startsWith('role:') ? 'role' : 'user', id: s.slice(s.indexOf(':') + 1) }) as AlertRule['recipients'][number]) })} />

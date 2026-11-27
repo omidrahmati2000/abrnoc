@@ -18,7 +18,7 @@ const Ingredient = z.object({ name: z.string().trim().min(1).max(60), unit: z.en
 const IngredientPatch = z.object({ name: z.string().trim().min(1).max(60).optional(), unit: z.enum(['g', 'ml', 'pcs']).optional(), parLevel: z.number().min(0).optional(), active: z.boolean().optional() });
 const Insights = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
 const Recipe = z.object({
-  lines: z.array(z.object({ ingredientId: z.uuid(), qty: z.number().min(0.001).max(1_000_000) })).max(30)
+  lines: z.array(z.object({ ingredientId: z.uuid(), qty: z.number().min(0.001).max(1_000_000), showToCustomer: z.boolean().default(true) })).max(30)
     .refine((l) => new Set(l.map((x) => x.ingredientId)).size === l.length, { message: 'ماده تکراری' }),
 });
 const VariantRecipe = z.object({

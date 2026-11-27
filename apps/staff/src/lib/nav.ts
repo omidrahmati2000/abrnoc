@@ -1,4 +1,4 @@
-import { IconBellRinging, IconChartBar, IconChefHat, IconListDetails, IconPackage, IconPalette, IconReceipt2, IconShieldLock, IconTags, IconToggleRight, IconUsers, IconWallet } from '@tabler/icons-react';
+import { IconBuildingStore, IconBellRinging, IconChartBar, IconChefHat, IconListDetails, IconPackage, IconPalette, IconReceipt2, IconShieldLock, IconTags, IconToggleRight, IconUsers, IconWallet } from '@tabler/icons-react';
 
 export interface NavItem { href: string; label: string; short: string; icon: typeof IconReceipt2; permission: string; unless?: string }
 /** Navigation is derived from permissions, never from role names. */
@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { href: '/dashboard', label: 'گزارش', short: 'گزارش', icon: IconChartBar, permission: 'report.view' },
   { href: '/notifications', label: 'اعلان‌ها', short: 'اعلان‌ها', icon: IconBellRinging, permission: 'notify.manage' },
   { href: '/attributes', label: 'ویژگی‌ها و برچسب‌های آیتم', short: 'ویژگی‌ها', icon: IconTags, permission: 'menu.manage' },
+  { href: '/branches', label: 'شعبه‌ها', short: 'شعبه‌ها', icon: IconBuildingStore, permission: 'branch.manage' },
   { href: '/staff', label: 'کارکنان', short: 'کارکنان', icon: IconUsers, permission: 'staff.view' },
   { href: '/roles', label: 'نقش‌ها و دسترسی', short: 'دسترسی', icon: IconShieldLock, permission: 'staff.view' },
 ];

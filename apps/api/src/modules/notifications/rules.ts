@@ -5,23 +5,29 @@ import { z } from 'zod';
  * per shortage, reminders, closed when fixed) or an EVENT (one alert each time), and the parameters the owner may tune. New kinds are added here
  * and in the evaluator; nothing else in the system changes.
  */
-export interface ParamDef { name: string; label: string; unit: string; min: number; max: number; default: number }
+/** `displayScale`: the screen shows the stored number times this (a stored 0.5 is shown as 50 %). `example` is a plain-words case that explains the setting. */
+export interface ParamDef { name: string; label: string; unit: string; min: number; max: number; default: number; displayScale?: number; example?: string }
 export interface RuleType { key: string; title: string; description: string; severity: 'info' | 'warn' | 'critical'; stateful: boolean; params: ParamDef[] }
 
 export const RULE_TYPES: RuleType[] = [
   { key: 'stock.low', title: 'کمبود موجودی', description: 'موجودی یک ماده از «حد سفارش» پایین‌تر رفت؛ وقت تهیهٔ دستی است.', severity: 'warn', stateful: true,
-    params: [{ name: 'parFraction', label: 'هشدار وقتی موجودی کمتر از این کسر حد سفارش شد', unit: '× حد سفارش', min: 0.1, max: 3, default: 1 }] },
+    params: [{ name: 'parFraction', label: 'هشدار بده وقتی موجودی به این درصدِ «حد سفارش» رسید یا کمتر شد', unit: '٪ از حد سفارش', min: 0.1, max: 3, default: 1, displayScale: 100,
+      example: 'مثال: حد سفارش شیر ۱٬۰۰۰ میلی‌لیتر است. با ۱۰۰٪ وقتی موجودی ۱٬۰۰۰ یا کمتر شد هشدار می‌آید؛ با ۵۰٪ فقط وقتی ۵۰۰ یا کمتر شد. «حد سفارش» هر ماده را در بخش انبار تعیین می‌کنید.' }] },
   { key: 'stock.out', title: 'تمام‌شدن موجودی', description: 'موجودی یک ماده به صفر یا کمتر رسید.', severity: 'critical', stateful: true, params: [] },
   { key: 'stock.count', title: 'اختلاف شمارش با سیستم', description: 'شمارش روی قفسه با موجودی سیستم اختلاف قابل‌توجه دارد (احتمال گم‌شدن یا خطای ثبت).', severity: 'warn', stateful: false,
-    params: [{ name: 'percent', label: 'اختلاف از این درصد موجودی سیستم بیشتر باشد', unit: '٪', min: 1, max: 100, default: 10 }] },
+    params: [{ name: 'percent', label: 'هشدار بده وقتی شمارش قفسه با عدد سیستم بیشتر از این درصد فرق داشت', unit: '٪ از موجودی سیستم', min: 1, max: 100, default: 10,
+      example: 'مثال: سیستم می‌گوید ۱٬۰۰۰ گرم برنج هست و انباردار ۸۰۰ گرم شمرد (۲۰٪ کمتر). با ۱۰٪ هشدار می‌آید.' }] },
   { key: 'stock.waste', title: 'ضایعات زیاد', description: 'یک ثبت ضایعات بزرگ بود.', severity: 'warn', stateful: false,
-    params: [{ name: 'percentOfPar', label: 'مقدار ضایعات از این درصد حد سفارش بیشتر باشد', unit: '٪ حد سفارش', min: 1, max: 500, default: 25 }] },
+    params: [{ name: 'percentOfPar', label: 'هشدار بده وقتی یک ثبت ضایعات از این درصدِ «حد سفارش» بیشتر بود', unit: '٪ از حد سفارش', min: 1, max: 500, default: 25,
+      example: 'مثال: حد سفارش شیر ۱٬۰۰۰ میلی‌لیتر است و ۳۰۰ میلی‌لیتر دور ریخته شد (۳۰٪). با ۲۵٪ هشدار می‌آید.' }] },
   { key: 'order.cancel_started', title: 'لغو بعد از شروع پخت', description: 'قلمی که پخته می‌شد یا آماده بود لغو شد (مواد ضایعات می‌شود).', severity: 'warn', stateful: false, params: [] },
   { key: 'order.big_discount', title: 'تخفیف بزرگ', description: 'روی یک صورتحساب تخفیف بالا اعمال شد.', severity: 'info', stateful: false,
-    params: [{ name: 'percent', label: 'تخفیف از این درصد بیشتر یا برابر باشد', unit: '٪', min: 1, max: 100, default: 10 }] },
+    params: [{ name: 'percent', label: 'هشدار بده وقتی تخفیف این درصد یا بیشتر بود', unit: '٪ تخفیف', min: 1, max: 100, default: 10,
+      example: 'مثال: با ۱۰٪، هر تخفیف ۱۰٪ یا بالاتر به افرادی که انتخاب کرده‌اید خبر می‌دهد و تخفیف‌های کوچک‌تر ساکت می‌مانند.' }] },
   { key: 'order.force_close', title: 'بستن با اقلام آماده‌نشده', description: 'صورتحسابی بسته شد که همهٔ اقلامش از آشپزخانه خارج نشده بود.', severity: 'warn', stateful: false, params: [] },
   { key: 'cash.mismatch', title: 'اختلاف صندوق', description: 'شمارش نقد یا کارت‌خوان با ثبت سیستم نمی‌خواند.', severity: 'critical', stateful: false,
-    params: [{ name: 'tolerance', label: 'اختلاف بیشتر از این مبلغ باشد', unit: 'تومان', min: 0, max: 100_000_000, default: 5000 }] },
+    params: [{ name: 'tolerance', label: 'هشدار بده وقتی اختلاف شمارش صندوق از این مبلغ بیشتر بود', unit: 'تومان', min: 0, max: 100_000_000, default: 5000,
+      example: 'مثال: با ۵٬۰۰۰ تومان، اختلاف‌های کوچک‌تر از آن نادیده گرفته می‌شود.' }] },
 ];
 export const RULE_BY_KEY = new Map(RULE_TYPES.map((r) => [r.key, r]));
 

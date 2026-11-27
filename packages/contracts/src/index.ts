@@ -1,7 +1,7 @@
 /** Types and Persian labels shared by the API's responses and both Next.js apps. */
-export type LineStatus = 'new' | 'sent' | 'preparing' | 'ready' | 'cancelled';
-export type OrderPhase = 'empty' | 'draft' | 'sent' | 'preparing' | 'ready' | 'closed' | 'cancelled';
-export type LineAction = 'send' | 'prepare' | 'ready' | 'back' | 'cancel';
+export type LineStatus = 'new' | 'sent' | 'preparing' | 'ready' | 'served' | 'cancelled';
+export type OrderPhase = 'empty' | 'draft' | 'sent' | 'preparing' | 'ready' | 'served' | 'closed' | 'cancelled';
+export type LineAction = 'send' | 'prepare' | 'ready' | 'serve' | 'back' | 'cancel';
 export type Unit = 'g' | 'ml' | 'pcs';
 
 export interface Branch { id: string; name: string; qr_token: string }
@@ -19,7 +19,7 @@ export interface Me {
 export const permissionsAt = (assignments: Assignment[], branchId: string | null): string[] =>
   [...new Set(assignments.filter((a) => a.branchId === null || a.branchId === branchId).flatMap((a) => a.permissions))];
 export interface AppNotification { id: string; rule: string; severity: 'info' | 'warn' | 'critical'; title: string; body: string; ref: Record<string, unknown>; at: string; read: boolean; branch: string | null }
-export interface AlertParam { name: string; label: string; unit: string; min: number; max: number; default: number }
+export interface AlertParam { name: string; label: string; unit: string; min: number; max: number; default: number; displayScale?: number; example?: string }
 export interface AlertRule {
   branchId: string | null; branch: string | null; enabled: boolean; params: Record<string, number>; repeatHours: number; channels: ('inbox' | 'webhook')[];
   recipients: { kind: 'role' | 'user'; id: string }[];
@@ -85,9 +85,9 @@ export interface StockInsights {
 export interface StockMovement { id: string; kind: string; delta: number; reason: string; at: string; ingredient: string; unit: Unit; by: string }
 export interface ApiError { code: string; message: string; [k: string]: unknown }
 
-export const LINE_LABEL: Record<LineStatus, string> = { new: 'ثبت‌شده', sent: 'ارسال‌شده', preparing: 'در حال آماده‌سازی', ready: 'آماده', cancelled: 'لغو' };
+export const LINE_LABEL: Record<LineStatus, string> = { new: 'ثبت‌شده', sent: 'ارسال‌شده', preparing: 'در حال آماده‌سازی', ready: 'آماده', served: 'تحویل شد', cancelled: 'لغو' };
 export const PHASE_LABEL: Record<OrderPhase, string> = {
-  empty: 'خالی', draft: 'در حال ثبت', sent: 'ارسال به آشپزخانه', preparing: 'در حال آماده‌سازی', ready: 'آماده تحویل', closed: 'بسته‌شده', cancelled: 'لغوشده',
+  empty: 'خالی', draft: 'در حال ثبت', sent: 'ارسال به آشپزخانه', preparing: 'در حال آماده‌سازی', ready: 'آماده تحویل', served: 'تحویل شد؛ آمادهٔ بستن', closed: 'بسته‌شده', cancelled: 'لغوشده',
 };
 export const UNIT_LABEL: Record<Unit, string> = { g: 'گرم', ml: 'میلی‌لیتر', pcs: 'عدد' };
 export const MOVEMENT_LABEL: Record<string, string> = { receipt: 'ورود کالا', consumption: 'مصرف سفارش', waste: 'ضایعات', adjustment: 'اصلاح شمارش', reversal: 'برگشت مصرف' };
@@ -118,7 +118,7 @@ export interface MyReport { daily: { day: string; orders: number; revenue: numbe
 
 export type Allergen = 'gluten' | 'dairy' | 'nuts' | 'egg' | 'fish' | 'soy' | 'sesame';
 export type ItemTag = 'spicy' | 'vegetarian' | 'vegan' | 'chef' | 'new' | 'popular' | 'gluten_free';
-export interface ItemDetails { long?: string; ingredients?: string[]; allergens?: Allergen[]; calories?: number; prepMin?: number; portion?: string; tags?: ItemTag[] }
+export interface ItemDetails { long?: string; ingredients?: string[]; ingredientsMode?: 'manual' | 'recipe'; allergens?: Allergen[]; calories?: number; prepMin?: number; portion?: string; tags?: ItemTag[] }
 export const ALLERGEN_LABEL: Record<Allergen, string> = { gluten: 'گلوتن', dairy: 'لبنیات', nuts: 'آجیل و مغزها', egg: 'تخم‌مرغ', fish: 'ماهی', soy: 'سویا', sesame: 'کنجد' };
 export const TAG_LABEL: Record<ItemTag, string> = { spicy: 'تند', vegetarian: 'گیاهی', vegan: 'وگان', chef: 'پیشنهاد سرآشپز', new: 'جدید', popular: 'محبوب', gluten_free: 'بدون گلوتن' };
 

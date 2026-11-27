@@ -12,7 +12,7 @@ const TYPE_LABEL: Record<AttrType, string> = { text: 'متن', number: 'عدد',
 type Preset = Omit<AttrDef, 'id' | 'active' | 'sort'>;
 
 /**
- * The restaurant's own item attributes: calories, spice level, "halal", house tags, an internal kitchen note... Each one has a type, an optional unit,
+ * The restaurant's own item attributes: calories, spice level, house tags, an internal kitchen note... Each one has a type, an optional unit,
  * options (for choices and tags) and whether customers see it. Switching one off hides it without losing what items already hold.
  */
 export default function AttributesPage() {

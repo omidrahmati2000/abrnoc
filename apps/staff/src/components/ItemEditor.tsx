@@ -1,8 +1,10 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Badge, Box, Button, Collapse, Divider, Drawer, Group, Modal, MultiSelect, NumberInput, ScrollArea, Select, Stack, Switch, TagsInput, Text, Textarea, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Badge, Box, Button, Collapse, Divider, Drawer, Group, Modal, MultiSelect, NumberInput, ScrollArea, SegmentedControl, Select, Stack, Switch, TagsInput, Text, Textarea, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconPhoto } from '@tabler/icons-react';
 import { ALLERGEN_LABEL, TAG_LABEL, formatToman, type Allergen, type AttrDef, type AttrValue, type ItemDetails, type ItemTag } from '@narenj/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { useIsMobile } from '@/lib/responsive';
 import { ImagePicker } from './ImagePicker';
 import { PriceHistory } from './PriceHistory';
@@ -57,6 +59,9 @@ export function ItemEditor({ state: s, onChange, onClose, onSave, saving, catego
   const mobile = useIsMobile();
   const [more, setMore] = useState(false);
   const [hist, setHist] = useState(false);
+  // in "from the recipe" mode the owner sees which recipe lines the guest will be shown (only people who may read recipes get the list)
+  const recipeMode = s?.details.ingredientsMode === 'recipe';
+  const recipe = useQuery({ queryKey: ['recipe', s?.itemId], enabled: !!s?.itemId && recipeMode, retry: false, queryFn: () => api<{ ingredientId: string; name: string; showToCustomer: boolean }[]>(`/menu/items/${s!.itemId}/recipe`) });
   if (!s) return null;
   const set = (patch: Partial<EditState>) => onChange({ ...s, ...patch });
   const setD = (patch: Partial<ItemDetails>) => onChange({ ...s, details: { ...s.details, ...patch } });
@@ -108,7 +113,22 @@ export function ItemEditor({ state: s, onChange, onClose, onSave, saving, catego
           <Collapse expanded={s.showDetails && more} transitionDuration={150}>
             <Stack gap="sm">
               <Textarea size="md" label="توضیح کامل" autosize minRows={3} maxLength={1200} value={s.details.long ?? ''} onChange={(e) => setD({ long: e.currentTarget.value })} />
-              <TagsInput size="md" label="مواد تشکیل‌دهنده" description="بعد از هر مورد Enter بزنید" value={s.details.ingredients ?? []} onChange={(v) => setD({ ingredients: v })} maxTags={20} comboboxProps={{ zIndex: 400 }} />
+              <div>
+                <Text size="sm" fw={500} mb={4}>مواد تشکیل‌دهنده برای مشتری</Text>
+                <SegmentedControl fullWidth size="sm" aria-label="روش نمایش مواد" value={s.details.ingredientsMode ?? 'manual'} onChange={(v) => setD({ ingredientsMode: v as 'manual' | 'recipe' })}
+                  data={[{ value: 'manual', label: 'فهرست دلخواه' }, { value: 'recipe', label: 'از روی دستور پخت' }]} />
+                {recipeMode ? (
+                  <Stack gap={6} mt="xs">
+                    <Text size="xs" c="dimmed">مشتری همان موادی را می‌بیند که در «دستور پخت» این غذا گذاشته‌اید. برای پنهان کردن یک ماده (مثلاً روغن یا نمک)، در دستور پخت دکمهٔ چشم کنار آن را ببندید.</Text>
+                    {!s.itemId && <Text size="xs" c="dimmed">ابتدا غذا را ذخیره کنید و دستور پخت را بنویسید.</Text>}
+                    {recipe.data && (
+                      <Group gap={6}>
+                        {recipe.data.length === 0 && <Text size="xs" c="orange.8">این غذا هنوز دستور پخت ندارد؛ مشتری موادی نمی‌بیند.</Text>}
+                        {recipe.data.map((r) => <Badge key={r.ingredientId} variant={r.showToCustomer ? 'light' : 'outline'} color={r.showToCustomer ? 'teal' : 'gray'} style={r.showToCustomer ? undefined : { textDecoration: 'line-through' }}>{r.name}</Badge>)}
+                      </Group>)}
+                  </Stack>
+                ) : <TagsInput size="md" mt="xs" aria-label="فهرست مواد" description="بعد از هر مورد Enter بزنید" value={s.details.ingredients ?? []} onChange={(v) => setD({ ingredients: v })} maxTags={20} comboboxProps={{ zIndex: 400 }} />}
+              </div>
               <MultiSelect size="md" label="آلرژن‌ها" placeholder="انتخاب" data={(Object.keys(ALLERGEN_LABEL) as Allergen[]).map((a) => ({ value: a, label: ALLERGEN_LABEL[a] }))} value={s.details.allergens ?? []} onChange={(v) => setD({ allergens: v as Allergen[] })} comboboxProps={{ zIndex: 400 }} />
               <MultiSelect size="md" label="برچسب‌ها" placeholder="انتخاب" data={(Object.keys(TAG_LABEL) as ItemTag[]).map((t) => ({ value: t, label: TAG_LABEL[t] }))} value={s.details.tags ?? []} onChange={(v) => setD({ tags: v as ItemTag[] })} comboboxProps={{ zIndex: 400 }} />
               <Group grow align="flex-start">

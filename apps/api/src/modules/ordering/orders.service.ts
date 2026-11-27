@@ -10,14 +10,16 @@ import { CatalogPort } from '../catalog';
 import { InventoryPort } from '../inventory';
 import { NotifyPort } from '../notifications';
 
-export type LineAction = 'send' | 'prepare' | 'ready' | 'back' | 'cancel';
+export type LineAction = 'send' | 'prepare' | 'ready' | 'serve' | 'back' | 'cancel';
 
 /** Which permission each line action needs, and from which states. The DB row lock makes the transition race-free. */
 const RULES: Record<LineAction, { perm: string; from: string[]; to: (cur: string) => string; noopIf: string[] }> = {
   send:    { perm: 'order.send',  from: ['new'],               to: () => 'sent',      noopIf: ['sent', 'preparing', 'ready'] },
   prepare: { perm: 'kitchen.work', from: ['sent'],             to: () => 'preparing', noopIf: ['preparing'] },
   ready:   { perm: 'kitchen.work', from: ['sent', 'preparing'], to: () => 'ready',    noopIf: ['ready'] },
-  back:    { perm: 'kitchen.work', from: ['preparing', 'ready'], to: (c) => (c === 'ready' ? 'preparing' : 'sent'), noopIf: [] },
+  // handed to the guest: the kitchen or whoever carries it to the table (anyone who may edit orders) can say so
+  serve:   { perm: 'kitchen.work', from: ['ready'],            to: () => 'served',    noopIf: ['served'] },
+  back:    { perm: 'kitchen.work', from: ['preparing', 'ready', 'served'], to: (c) => (c === 'served' ? 'ready' : c === 'ready' ? 'preparing' : 'sent'), noopIf: [] },
   cancel:  { perm: 'order.cancel', from: ['new', 'sent', 'preparing', 'ready'], to: () => 'cancelled', noopIf: ['cancelled'] },
 };
 
@@ -206,14 +208,14 @@ export class OrdersService {
 
   async transition(x: Ctx, lineId: string, action: LineAction, reason?: string) {
     const rule = RULES[action];
-    need(x.user, rule.perm);
+    if (action === 'serve' && can(x.user, 'order.edit')) { /* the waiter who carries the dish may say it was served */ } else need(x.user, rule.perm);
     const l = await this.lockLine(x, lineId);
     if (rule.noopIf.includes(l.status)) return { line: this.shapeLine(l), noop: true, warnings: [] };
     if (!rule.from.includes(l.status)) {
       return conflict('invalid_transition', 'وضعیت این قلم همزمان تغییر کرده است', { current: this.shapeLine(l) });
     }
     // Cancelling food that is already being cooked is a loss, not an undo: owner only, with a reason, no stock return.
-    const started = l.status === 'preparing' || l.status === 'ready';
+    const started = l.status === 'preparing' || l.status === 'ready' || l.status === 'served';
     if (action === 'cancel' && started) {
       need(x.user, 'order.cancel.started', 'لغو قلم در حال پخت برای نقش شما مجاز نیست');
       if (!reason?.trim()) return conflict('reason_required', 'دلیل لغو الزامی است');
@@ -223,6 +225,7 @@ export class OrdersService {
       `UPDATE order_items SET status = $2, version = version + 1,
          sent_at = CASE WHEN $2 = 'sent' AND sent_at IS NULL THEN now() ELSE sent_at END,
          ready_at = CASE WHEN $2 = 'ready' THEN now() WHEN $2 IN ('sent','preparing') THEN NULL ELSE ready_at END,
+         served_at = CASE WHEN $2 = 'served' THEN now() WHEN $2 IN ('sent','preparing','ready') THEN NULL ELSE served_at END,
          cancelled_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE cancelled_at END,
          cancel_reason = CASE WHEN $2 = 'cancelled' THEN $3 ELSE cancel_reason END,
          -- what the kitchen and cashier are told at send time, and how busy the kitchen was (data for a better estimator later; today: the item's own number)
@@ -312,7 +315,7 @@ export class OrdersService {
     const t = totals(lines, o.discount_percent);
     // The cashier must close the amount they actually showed the customer.
     if (t.total !== b.expectedTotal) return conflict('total_changed', 'مبلغ سفارش در این فاصله تغییر کرده است', { total: t.total });
-    if (live.some((l) => l.status !== 'ready')) {
+    if (live.some((l) => l.status !== 'ready' && l.status !== 'served')) {
       if (!(b.force && can(x.user, 'order.close.force'))) return conflict('lines_pending', 'هنوز همهٔ اقلام آماده نشده‌اند');
     }
     // How was it paid? The amounts must add up to exactly what the cashier showed; a free bill (100% discount) needs no payment.
@@ -326,7 +329,7 @@ export class OrdersService {
         [x.user.tenantId, o.branch_id, orderId, p.method, p.amount, p.tip ?? 0, x.user.id]);
     }
     const r = await x.c.query(`UPDATE orders SET status = 'closed', closed_at = now(), closed_by = $2, version = version + 1 WHERE id = $1 RETURNING *`, [orderId, x.user.id]);
-    if (b.force && live.some((l) => l.status !== 'ready')) await this.notify.emit(x, { type: 'order.force_close', branchId: o.branch_id, orderNumber: o.number, by: x.user.displayName });
+    if (b.force && live.some((l) => l.status !== 'ready' && l.status !== 'served')) await this.notify.emit(x, { type: 'order.force_close', branchId: o.branch_id, orderNumber: o.number, by: x.user.displayName });
     await audit(x, 'order.close', 'order', orderId, { total: t.total, forced: b.force, payments: pays.map((p) => `${p.method}:${p.amount}${p.tip ? '+' + p.tip : ''}`) });
     await emit(x, 'order.closed', 'order', orderId, { total: t.total, branchId: o.branch_id, lines: live.length, methods: [...new Set(pays.map((p) => p.method))] });
     return this.hydrate(x.c, r.rows[0], x.user);
@@ -378,8 +381,9 @@ function phase(o: any, lines: any[]): string {
   const live = lines.filter((l) => l.status !== 'cancelled');
   if (!live.length) return 'empty';
   if (live.every((l) => l.status === 'new')) return 'draft';
-  if (live.every((l) => l.status === 'ready')) return 'ready';
-  if (live.some((l) => l.status === 'preparing' || l.status === 'ready')) return 'preparing';
+  if (live.every((l) => l.status === 'served')) return 'served';
+  if (live.every((l) => l.status === 'ready' || l.status === 'served')) return 'ready';
+  if (live.some((l) => l.status === 'preparing' || l.status === 'ready' || l.status === 'served')) return 'preparing';
   return 'sent';
 }
 

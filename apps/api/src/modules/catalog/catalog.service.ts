@@ -98,9 +98,40 @@ export class CatalogService implements CatalogPort {
   }
 
   async createCategory(x: Ctx, b: { name: string }) {
-    const r = await x.c.query('INSERT INTO categories (tenant_id, name, sort) VALUES ($1,$2,(SELECT coalesce(max(sort),0)+1 FROM categories)) RETURNING id, name', [x.user.tenantId, b.name]);
-    await audit(x, 'category.create', 'category', r.rows[0].id, b);
-    return r.rows[0];
+    try {
+      const r = await x.c.query('INSERT INTO categories (tenant_id, name, sort) VALUES ($1,$2,(SELECT coalesce(max(sort),0)+1 FROM categories)) RETURNING id, name', [x.user.tenantId, b.name]);
+      await audit(x, 'category.create', 'category', r.rows[0].id, b);
+      return r.rows[0];
+    } catch (e: any) { if (e.code === '23505') return conflict('duplicate_category', 'دسته‌ای با این نام قبلاً هست'); throw e; }
+  }
+
+  async renameCategory(x: Ctx, id: string, b: { name: string }) {
+    try {
+      const r = await x.c.query('UPDATE categories SET name = $2 WHERE id = $1 RETURNING id', [id, b.name]);
+      if (!r.rowCount) return notFound('دسته');
+    } catch (e: any) { if (e.code === '23505') return conflict('duplicate_category', 'دسته‌ای با این نام قبلاً هست'); throw e; }
+    await audit(x, 'category.rename', 'category', id, b);
+    return { ok: true };
+  }
+
+  /** The new order of ALL categories (every id exactly once), so two people reordering at once cannot lose or duplicate one. */
+  async reorderCategories(x: Ctx, ids: string[]) {
+    await x.c.query('SELECT 1 FROM categories FOR UPDATE');
+    const have = (await x.c.query('SELECT id FROM categories')).rows.map((r) => r.id as string);
+    if (have.length !== ids.length || have.some((h) => !ids.includes(h))) return conflict('categories_changed', 'فهرست دسته‌ها در این فاصله تغییر کرده است؛ صفحه را تازه کنید');
+    for (let i = 0; i < ids.length; i++) await x.c.query('UPDATE categories SET sort = $2 WHERE id = $1', [ids[i], i + 1]);
+    await audit(x, 'category.reorder', 'category', null, { ids });
+    return { ok: true };
+  }
+
+  /** Only an empty category can go: dishes are never left without one, and nothing is deleted behind the owner's back. */
+  async deleteCategory(x: Ctx, id: string) {
+    const used = (await x.c.query('SELECT count(*)::int AS n FROM menu_items WHERE category_id = $1', [id])).rows[0].n;
+    if (used > 0) return conflict('category_in_use', `${used} غذا در این دسته هست؛ اول آن‌ها را به دستهٔ دیگری ببرید`);
+    const r = await x.c.query('DELETE FROM categories WHERE id = $1 RETURNING name', [id]);
+    if (!r.rowCount) return notFound('دسته');
+    await audit(x, 'category.delete', 'category', id, { name: r.rows[0].name });
+    return { ok: true };
   }
 
   /** Tells the price-history trigger who is changing prices (transaction-local, so it never leaks to another request). */

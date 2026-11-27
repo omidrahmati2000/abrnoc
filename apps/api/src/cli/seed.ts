@@ -77,14 +77,17 @@ export async function seedRestaurant(pool: Pool, o: {
     for (const [name, unit, par] of INGREDIENTS) {
       ing.set(name, (await c.query('INSERT INTO ingredients (tenant_id, name, unit, par_level) VALUES ($1,$2,$3,$4) RETURNING id', [tenantId, name, unit, par])).rows[0].id);
     }
+    const FROM_RECIPE = ['کشک بادمجان', 'قیمه'];
     const items: { id: string; name: string; price: number; weight: number; recipe: [string, number][] }[] = [];
     let cs = 0, ms = 0;
+    await c.query('DELETE FROM categories');                      // the ready-made default categories are replaced by this demo's own
     for (const [cat, list] of Object.entries(MENU)) {
       const cid = (await c.query('INSERT INTO categories (tenant_id, name, sort) VALUES ($1,$2,$3) RETURNING id', [tenantId, cat, ++cs])).rows[0].id;
       for (const [name, desc, price, recipe, weight] of list) {
         const id = (await c.query('INSERT INTO menu_items (tenant_id, category_id, name, description, price_toman, sort) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
           [tenantId, cid, name, desc, price, ++ms])).rows[0].id;
-        for (const [iname, qty] of recipe) await c.query('INSERT INTO recipe_lines (tenant_id, menu_item_id, ingredient_id, qty) VALUES ($1,$2,$3,$4)', [tenantId, id, ing.get(iname), qty]);
+        // two dishes list their ingredients straight from the recipe (see below), with the cooking oil hidden from guests
+        for (const [iname, qty] of recipe) await c.query('INSERT INTO recipe_lines (tenant_id, menu_item_id, ingredient_id, qty, show_to_customer) VALUES ($1,$2,$3,$4,$5)', [tenantId, id, ing.get(iname), qty, !(FROM_RECIPE.includes(name) && iname === 'روغن مایع')]);
         items.push({ id, name, price, weight, recipe });
       }
     }
@@ -99,16 +102,18 @@ export async function seedRestaurant(pool: Pool, o: {
       const ex = EXTRA[it.name]; if (!ex) continue;
       const imageId = await addMedia('item', ex.img + '.jpg', 'image/jpeg');
       const { prepMin, ...details } = (ex.details ?? {}) as Record<string, unknown> & { prepMin?: number };
+      // two dishes show their ingredients straight from the recipe, with the cooking oil hidden from guests (the others keep the owner's own typed list)
+      const fromRecipe = FROM_RECIPE.includes(it.name) && !!ex.details;
+      if (fromRecipe) Object.assign(details, { ingredientsMode: 'recipe' });
       await c.query('UPDATE menu_items SET image_id = $2, show_details = $3, details = $4, prep_minutes = $5 WHERE id = $1', [it.id, imageId, !!ex.details, JSON.stringify(details), prepMin ?? null]);
     }
-    // the restaurant's own attributes: three ready-made ones (spice, halal, house tags) and a few values, so the feature is visible in the demo
+    // the restaurant's own attributes: two ready-made ones (spice, house tags) and a few values, so the feature is visible in the demo
     const defs: [string, string, string, object[], number][] = [
       ['spice_level', 'میزان تندی', 'select', [{ value: 'mild', label: 'ملایم' }, { value: 'medium', label: 'متوسط' }, { value: 'hot', label: 'تند' }], 1],
-      ['halal', 'حلال', 'boolean', [], 2],
-      ['house_tags', 'برچسب‌های ما', 'multiselect', [{ value: 'signature', label: 'ویژهٔ ما' }, { value: 'seasonal', label: 'فصلی' }, { value: 'family', label: 'خانوادگی' }], 3]];
+      ['house_tags', 'برچسب‌های ما', 'multiselect', [{ value: 'signature', label: 'ویژهٔ ما' }, { value: 'seasonal', label: 'فصلی' }, { value: 'family', label: 'خانوادگی' }], 2]];
     for (const [key, label, type, options, sort] of defs) await c.query('INSERT INTO attribute_defs (tenant_id, key, label, type, options, sort) VALUES ($1,$2,$3,$4,$5,$6)', [tenantId, key, label, type, JSON.stringify(options), sort]);
     const ATTRS: Record<string, Record<string, unknown>> = {
-      'چلوکباب کوبیده': { halal: true, house_tags: ['signature'] }, 'جوجه‌کباب': { halal: true, spice_level: 'mild' }, 'قورمه‌سبزی': { halal: true, house_tags: ['family'] },
+      'چلوکباب کوبیده': { house_tags: ['signature'] }, 'جوجه‌کباب': { spice_level: 'mild' }, 'قورمه‌سبزی': { house_tags: ['family'] },
       'برگر مخصوص نارنج': { spice_level: 'medium', house_tags: ['signature'] }, 'کیک شکلاتی': { house_tags: ['seasonal'] }, 'لاته': { house_tags: ['signature'] } };
     const PREP: Record<string, number> = { 'اسپرسو': 3, 'لاته': 5, 'کاپوچینو': 5, 'چای': 4, 'دمنوش به‌لیمو': 5, 'لیموناد': 4, 'دوغ': 2, 'نوشابه': 1, 'آب معدنی': 1 };
     for (const it of items) {

@@ -1,8 +1,9 @@
 'use client';
 import { BarChart } from '@mantine/charts';
-import { Alert, Badge, Card, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import Link from 'next/link';
+import { Alert, Badge, Card, Group, Progress, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { formatDate, formatDateTime, formatDay, formatNumber, formatToman, type StaffReportRow } from '@narenj/contracts';
+import { UNIT_LABEL, formatDate, formatDateTime, formatDay, formatNumber, formatToman, type StaffReportRow } from '@narenj/contracts';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useStock } from '@/lib/hooks';
@@ -13,13 +14,14 @@ interface Summary { daily: { day: string; orders: number; revenue: number }[]; t
 interface AuditRow { id: number; action: string; entity: string; at: string; by: string | null; detail: Record<string, unknown> }
 const ACTION_LABEL: Record<string, string> = {
   'order.close': 'بستن سفارش', 'order.discount': 'تخفیف', 'order.cancel': 'لغو سفارش', 'order.customer': 'ثبت مشخصات مشتری روی سفارش', 'line.cancel': 'لغو قلم', 'line.cancel_started': 'لغو قلم در حال پخت',
-  'item.price_change': 'تغییر قیمت', 'item.update': 'ویرایش آیتم', 'item.create': 'آیتم جدید', 'item.options': 'ویرایش اندازه‌ها و افزودنی‌ها', 'category.create': 'دستهٔ جدید منو',
+  'item.price_change': 'تغییر قیمت', 'item.update': 'ویرایش آیتم', 'item.create': 'آیتم جدید', 'item.options': 'ویرایش اندازه‌ها و افزودنی‌ها', 'category.create': 'دستهٔ جدید منو', 'category.rename': 'تغییر نام دستهٔ منو', 'category.reorder': 'تغییر ترتیب دسته‌های منو', 'category.delete': 'حذف دستهٔ منو',
   'recipe.update': 'ویرایش دستور پخت', 'variant_recipe.update': 'مصرف انبار اندازه', 'addon_recipe.update': 'مصرف انبار افزودنی',
   'branch_item.price': 'قیمت ویژهٔ شعبه', 'branch_item.availability': 'موجود/ناموجود کردن آیتم',
   'ingredient.create': 'ماده جدید در انبار', 'ingredient.update': 'ویرایش ماده انبار', 'cash.count': 'ثبت شمارش صندوق',
   'attribute.create': 'ویژگی جدید برای آیتم‌ها', 'attribute.update': 'ویرایش ویژگی آیتم‌ها', 'branding.update': 'تغییر ظاهر منوی مشتری',
   'notify.rule': 'تغییر قواعد اعلان', 'notify.channel_create': 'افزودن مقصد بیرونی اعلان', 'notify.channel_update': 'ویرایش مقصد بیرونی اعلان', 'notify.channel_delete': 'حذف مقصد بیرونی اعلان',
   'role.create': 'نقش جدید', 'role.update': 'ویرایش نقش', 'role.delete': 'حذف نقش', 'role.permissions': 'تغییر دسترسی‌های نقش',
+  'branch.create': 'شعبهٔ جدید', 'branch.rename': 'تغییر نام شعبه',
   'user.create': 'کارمند جدید', 'user.invite': 'دعوت به مجموعه', 'user.password_change': 'تغییر گذرواژهٔ خود', 'user.password_reset': 'تعیین گذرواژهٔ جدید برای کارمند',
 };
 
@@ -61,9 +63,20 @@ export default function DashboardPage() {
         <Card withBorder><Text fw={600} mb="xs">پرفروش‌ترین‌ها</Text>
           {(data?.top ?? []).length === 0 && <Text c="dimmed" size="sm">هنوز فروشی ثبت نشده است</Text>}
           <Table verticalSpacing={4}><Table.Tbody>{(data?.top ?? []).map((t) => <Table.Tr key={t.name}><Table.Td>{t.name}</Table.Td><Table.Td ta="end">{formatNumber(t.qty)} عدد</Table.Td><Table.Td ta="end" c="dimmed">{formatToman(t.gross)}</Table.Td></Table.Tr>)}</Table.Tbody></Table></Card>
-        <Card withBorder><Text fw={600} mb="xs">کم‌موجودی‌ها</Text>
+        <Card withBorder><Text fw={600}>کم‌موجودی‌ها</Text><Text size="xs" c="dimmed" mb="xs">موادی که موجودی‌شان به «حد سفارش» رسیده یا کمتر شده است؛ وقت خرید است.</Text>
           {stock.filter((s) => s.low).length === 0 && <Text c="dimmed" size="sm">همه چیز بالاتر از حد سفارش است</Text>}
-          <Stack gap={4}>{stock.filter((s) => s.low).map((s) => <Group key={s.id} justify="space-between"><Text size="sm">{s.name}</Text><Badge color={s.negative ? 'red' : 'orange'} variant="light">{formatNumber(s.balance, 1)} / {formatNumber(s.parLevel)}</Badge></Group>)}</Stack></Card>
+          <Stack gap="sm">{[...stock].filter((s) => s.low).sort((a, b) => a.balance / (a.parLevel || 1) - b.balance / (b.parLevel || 1)).map((s) => {
+            const out = s.balance <= 0, unit = UNIT_LABEL[s.unit], pct = s.parLevel > 0 ? Math.max(0, Math.min(100, (s.balance / s.parLevel) * 100)) : 0;
+            return (
+              <div key={s.id}>
+                <Group justify="space-between" wrap="nowrap" gap="xs">
+                  <Text size="sm" fw={600} component={Link} href={`/stock/${s.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>{s.name}</Text>
+                  <Badge color={out ? 'red' : 'orange'} variant="light" style={{ flex: 'none' }}>{s.negative ? 'منفی؛ ثبت ورود کالا لازم است' : out ? 'تمام شد' : 'کم است'}</Badge>
+                </Group>
+                <Progress value={pct} color={out ? 'red' : 'orange'} size="sm" my={4} aria-label={`موجودی ${s.name} نسبت به حد سفارش`} />
+                <Text size="xs" c="dimmed">موجودی: <b>{formatNumber(s.balance, 1)}</b> {unit} · حد سفارش: {formatNumber(s.parLevel)} {unit}</Text>
+              </div>);
+          })}</Stack></Card>
       </SimpleGrid>
       {can('audit.view') && <Card withBorder><Text fw={600} mb="xs">رویدادهای حساس اخیر (قیمت، تخفیف، لغو، دستور پخت)</Text>
         {(audit.data ?? []).length === 0 && <Text c="dimmed" size="sm">رویداد حساسی ثبت نشده است</Text>}

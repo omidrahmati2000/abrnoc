@@ -7,10 +7,11 @@ const DESK = { viewport: { width: 1280, height: 900 } };
 
 test('one person in two restaurants: a different role and different data in each, switched from the account menu', async ({ browser }) => {
   const p = await signIn(browser, 'partner', DESK);
-  // the app opens the restaurant used last: a previous run ends in Aram, so start from Narenj whatever the history
-  if (!(await p.page.getByText('رستوران نارنج').first().isVisible().catch(() => false))) {
-    await p.page.getByRole('button', { name: 'رفتن به این مجموعه' }).click();
-  }
+  // the app opens the restaurant used last (a previous run ends in Aram), so start from Narenj whatever the history. The OTHER restaurant is
+  // listed in the account menu with a "go there" button: if that row says Narenj, we are in Aram now.
+  const go = p.page.getByRole('button', { name: 'رفتن به این مجموعه' });
+  await expect(go).toBeVisible();
+  if ((await go.locator('xpath=..').innerText()).includes('رستوران نارنج')) await go.click();
   await expect(p.page.getByText('رستوران نارنج').first()).toBeVisible();                              // last used: Narenj, as a branch manager of ONE branch
   await expect(p.page.getByText('شعبه سعادت‌آباد').first()).toBeVisible();
   await expect(p.page.getByText('شعبه ولیعصر')).toHaveCount(0);                                         // the other branch is not theirs

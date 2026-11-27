@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { Permissions } from '../../platform/security/decorators';
 import { BranchCx, Cx } from '../../platform/tenancy/context';
@@ -10,12 +10,14 @@ import { NewAttr, PatchAttr } from './attributes';
 export const Details = z.object({
   long: z.string().trim().max(1200).optional(),
   ingredients: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  ingredientsMode: z.enum(['manual', 'recipe']).optional(),                       // 'recipe': the dish page lists the recipe's ingredients that the owner marked visible
   allergens: z.array(z.enum(['gluten', 'dairy', 'nuts', 'egg', 'fish', 'soy', 'sesame'])).max(7).optional(),
   calories: z.number().int().min(0).max(5000).optional(),
   portion: z.string().trim().max(40).optional(),
   tags: z.array(z.enum(['spicy', 'vegetarian', 'vegan', 'chef', 'new', 'popular', 'gluten_free'])).max(6).optional(),
 }).strict();
 const Cat = z.object({ name: z.string().trim().min(1).max(60) });
+const CatOrder = z.object({ ids: z.array(z.uuid()).max(100) });
 const NewItem = z.object({
   categoryId: z.uuid(), name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300).default(''), price: z.number().int().min(0).max(100_000_000),
@@ -52,6 +54,12 @@ export class CatalogController {
 
   @Permissions('menu.manage') @Post('categories')
   category(@Cx() x: Ctx, @Body(zp(Cat)) b: z.infer<typeof Cat>) { return this.svc.createCategory(x, b); }
+  @Permissions('menu.manage') @Put('categories/order') @HttpCode(200)
+  reorder(@Cx() x: Ctx, @Body(zp(CatOrder)) b: z.infer<typeof CatOrder>) { return this.svc.reorderCategories(x, b.ids); }
+  @Permissions('menu.manage') @Patch('categories/:id')
+  renameCategory(@Cx() x: Ctx, @Param('id', uid) id: string, @Body(zp(Cat)) b: z.infer<typeof Cat>) { return this.svc.renameCategory(x, id, b); }
+  @Permissions('menu.manage') @Delete('categories/:id') @HttpCode(200)
+  deleteCategory(@Cx() x: Ctx, @Param('id', uid) id: string) { return this.svc.deleteCategory(x, id); }
 
   @Permissions('menu.manage') @Post('items')
   create(@Cx() x: Ctx, @Body(zp(NewItem)) b: z.infer<typeof NewItem>) { return this.svc.createItem(x, b); }

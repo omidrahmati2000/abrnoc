@@ -34,7 +34,7 @@ export const UpdateLineDto = z.object({
   expectedVersion: z.number().int().min(1),
 });
 export const TransitionDto = z.object({
-  action: z.enum(['send', 'prepare', 'ready', 'back', 'cancel']),
+  action: z.enum(['send', 'prepare', 'ready', 'serve', 'back', 'cancel']),
   reason: z.string().trim().max(200).optional(),
 });
 export const DiscountDto = z.object({

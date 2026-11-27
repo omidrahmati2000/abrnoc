@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ActionIcon, Badge, Button, Card, Divider, Group, MultiSelect, NumberInput, SegmentedControl, Select, Stack, Switch, Table, TagsInput, Text, Textarea, TextInput, Title } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconPencil, IconPlus, IconQrcode, IconSearch, IconSoup, IconTrash } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconEye, IconEyeOff, IconListDetails, IconPencil, IconPlus, IconQrcode, IconSearch, IconSoup, IconTrash } from '@tabler/icons-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ALLERGEN_LABEL, TAG_LABEL, UNIT_LABEL, formatToman, type Allergen, type AttrDef, type ItemDetails, type ItemTag, type MenuItem } from '@narenj/contracts';
@@ -11,18 +11,20 @@ import { useMenu } from '@/lib/hooks';
 import { useIsMobile } from '@/lib/responsive';
 import { toastError, toastOk } from '@/lib/notify';
 import { Sheet } from '@/components/Sheet';
+import { CategoryManager } from '@/components/CategoryManager';
 import { ImagePicker } from '@/components/ImagePicker';
 import { OptionsEditor } from '@/components/OptionsEditor';
 import { ItemEditor, type EditState } from '@/components/ItemEditor';
 
 interface Ing { id: string; name: string; unit: 'g' | 'ml' | 'pcs' }
-interface RecipeRow { ingredientId: string; qty: number | string }
+interface RecipeRow { ingredientId: string; qty: number | string; showToCustomer?: boolean }
 
 export default function MenuAdminPage() {
   const { me, can, branchId, branchName } = useSession();
   const mobile = useIsMobile();
   const { data } = useMenu();
   const qc = useQueryClient();
+  const [catsOpen, setCats] = useState(false);
   const manageRecipes = can('recipe.manage');
   const ings = useQuery({ queryKey: ['ingredients'], queryFn: () => api<Ing[]>('/ingredients'), enabled: manageRecipes });
   // recipes belong to inventory; the menu screen composes both views
@@ -62,11 +64,11 @@ export default function MenuAdminPage() {
     } catch (e) { toastError(e); } finally { setSaving(false); }
   }
   async function openRecipe(item: MenuItem) {
-    try { const r = await api<{ ingredientId: string; qty: number }[]>(`/menu/items/${item.id}/recipe`); setRecipe({ item, rows: r }); } catch (e) { toastError(e); }
+    try { const r = await api<{ ingredientId: string; qty: number; showToCustomer: boolean }[]>(`/menu/items/${item.id}/recipe`); setRecipe({ item, rows: r }); } catch (e) { toastError(e); }
   }
   async function saveRecipe() {
     if (!recipe) return;
-    try { await api(`/menu/items/${recipe.item.id}/recipe`, { method: 'PUT', body: { lines: recipe.rows.filter((r) => r.ingredientId && Number(r.qty) > 0).map((r) => ({ ingredientId: r.ingredientId, qty: Number(r.qty) })) } }); toastOk('دستور پخت ذخیره شد'); setRecipe(null); qc.invalidateQueries({ queryKey: ['recipes-summary'] }); }
+    try { await api(`/menu/items/${recipe.item.id}/recipe`, { method: 'PUT', body: { lines: recipe.rows.filter((r) => r.ingredientId && Number(r.qty) > 0).map((r) => ({ ingredientId: r.ingredientId, qty: Number(r.qty), showToCustomer: r.showToCustomer ?? true })) } }); toastOk('دستور پخت ذخیره شد'); setRecipe(null); qc.invalidateQueries({ queryKey: ['recipes-summary'] }); }
     catch (e) { toastError(e); }
   }
   async function toggle(i: MenuItem, patch: { active?: boolean; available?: boolean }) {
@@ -90,6 +92,7 @@ export default function MenuAdminPage() {
       <Group justify="space-between">
         <Title order={3}>منو و دستور پخت</Title>
         <Group gap="xs">
+          <Button variant="default" leftSection={<IconListDetails size={18} />} onClick={() => setCats(true)}>دسته‌ها</Button>
           <Button variant="default" leftSection={<IconQrcode size={18} />} onClick={() => setQr(true)}>QR منو</Button>
           <Button leftSection={<IconPlus size={18} />} onClick={() => setEdit({ name: '', description: '', price: '', categoryId: data?.categories[0]?.id ?? null, branchPrice: '', imageId: null, showDetails: false, details: {}, prepMinutes: '', attributes: {} })}>آیتم جدید</Button>
         </Group>
@@ -129,10 +132,13 @@ export default function MenuAdminPage() {
       <Sheet opened={!!recipe} onClose={() => setRecipe(null)} title={recipe && `دستور پخت — ${recipe.item.name}`} size="lg" full={mobile}>
         {recipe && <Stack>
           <Text size="sm" c="dimmed">مقدار مواد برای یک پرس. با ارسال سفارش به آشپزخانه، همین مقدار از موجودی شعبه کم می‌شود. تغییر دستور، مصرف‌های گذشته را عوض نمی‌کند.</Text>
+          <Text size="xs" c="dimmed">دکمهٔ چشم (<IconEye size={12} style={{ verticalAlign: 'middle' }} />) تعیین می‌کند هر ماده در صفحهٔ غذا به مشتری نشان داده شود یا نه؛ فقط وقتی کار می‌کند که در ویرایش غذا «مواد از روی دستور پخت» را انتخاب کرده باشید.</Text>
           {recipe.rows.map((r, i) => (
             <Group key={i} wrap="nowrap" align="flex-end">
               <Select flex={1} size="md" searchable placeholder="ماده" comboboxProps={{ zIndex: 400 }} data={ings.data?.map((x) => ({ value: x.id, label: x.name })) ?? []} value={r.ingredientId || null} onChange={(v) => setRecipe({ ...recipe, rows: recipe.rows.map((x, k) => (k === i ? { ...x, ingredientId: v ?? '' } : x)) })} />
               <NumberInput w={118} size="md" inputMode="decimal" min={0} decimalScale={3} value={r.qty} onChange={(v) => setRecipe({ ...recipe, rows: recipe.rows.map((x, k) => (k === i ? { ...x, qty: v } : x)) })} rightSection={<Text size="xs" c="dimmed" pe={6}>{r.ingredientId ? unitOf(r.ingredientId) : ''}</Text>} rightSectionWidth={44} />
+              <ActionIcon size="xl" variant={r.showToCustomer === false ? 'default' : 'light'} color={r.showToCustomer === false ? 'gray' : 'teal'} aria-pressed={r.showToCustomer !== false} aria-label={r.showToCustomer === false ? 'این ماده به مشتری نشان داده نمی‌شود؛ برای نمایش بزنید' : 'این ماده به مشتری نشان داده می‌شود؛ برای پنهان کردن بزنید'} title="نمایش به مشتری"
+                onClick={() => setRecipe({ ...recipe, rows: recipe.rows.map((x, k) => (k === i ? { ...x, showToCustomer: x.showToCustomer === false } : x)) })}>{r.showToCustomer === false ? <IconEyeOff size={18} /> : <IconEye size={18} />}</ActionIcon>
               <ActionIcon size="xl" color="red" variant="subtle" aria-label="حذف" onClick={() => setRecipe({ ...recipe, rows: recipe.rows.filter((_, k) => k !== i) })}><IconTrash size={18} /></ActionIcon>
             </Group>
           ))}
@@ -142,6 +148,8 @@ export default function MenuAdminPage() {
           </Group>
         </Stack>}
       </Sheet>
+
+      <CategoryManager opened={catsOpen} onClose={() => setCats(false)} categories={data?.categories ?? []} counts={Object.fromEntries((data?.categories ?? []).map((c) => [c.id, (data?.items ?? []).filter((i) => i.categoryId === c.id).length]))} onChanged={() => qc.invalidateQueries({ queryKey: ['menu'] })} />
 
       <OptionsEditor item={optionsFor} onClose={() => setOptionsFor(null)} />
 

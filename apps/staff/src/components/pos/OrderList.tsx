@@ -15,7 +15,7 @@ import { Sheet } from '@/components/Sheet';
 import { InfiniteSentinel } from '@/components/InfiniteSentinel';
 import { JalaliDateInput } from '@/components/JalaliDateInput';
 
-export const PHASE_COLOR: Record<OrderPhase, string> = { empty: 'gray', draft: 'blue', sent: 'yellow', preparing: 'orange', ready: 'teal', closed: 'gray', cancelled: 'red' };
+export const PHASE_COLOR: Record<OrderPhase, string> = { empty: 'gray', draft: 'blue', sent: 'yellow', preparing: 'orange', ready: 'teal', served: 'green', closed: 'gray', cancelled: 'red' };
 
 export function OrderList({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
   const { can, me, branchId } = useSession();

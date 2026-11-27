@@ -40,3 +40,30 @@ test('the bell offers browser notifications for this device (turning them on nee
   expect(key.enabled).toBe(true); expect(key.publicKey.length).toBeGreaterThan(40);                       // the server has its own VAPID key
   await o.ctx.close();
 });
+
+test('the low-stock card says what each number means (stock and reorder level, with the unit), not a bare "a / b"', async ({ browser }) => {
+  const o = await signIn(browser, 'owner', { viewport: { width: 1280, height: 900 } });
+  await o.page.goto('/dashboard');
+  const card = o.page.locator('div', { has: o.page.getByText('کم‌موجودی‌ها', { exact: true }) }).last();
+  await expect(card.getByText(/موجودی:.*(گرم|میلی‌لیتر|عدد).*حد سفارش:/).first()).toBeVisible();
+  expect(await card.innerText()).not.toMatch(/\d\s*\/\s*\d/);                                              // no bare "5,000 / 4,500"
+  await o.ctx.close();
+});
+
+test('the owner adds a branch from the Branches screen and it appears in the branch picker; a branch manager has no such screen', async ({ browser }) => {
+  const o = await signIn(browser, 'owner', { viewport: { width: 1280, height: 900 } });
+  await o.page.goto('/branches');
+  const name = 'شعبه آزمون ' + Math.random().toString(36).slice(2, 6);
+  await o.page.getByRole('button', { name: 'شعبهٔ جدید' }).click();
+  await o.page.getByLabel('نام شعبه').fill(name);
+  await o.page.getByRole('button', { name: 'ساختن شعبه' }).click();
+  await expect(o.page.locator('main p', { hasText: name }).first()).toBeVisible();
+  await expect(o.page.getByRole('combobox', { name: 'شعبهٔ فعال' }).first()).toBeVisible();
+  const me = await (await o.page.request.get('/api/auth/me')).json();
+  expect(me.branches.some((b: any) => b.name === name)).toBe(true);                                       // the owner works in it at once
+  await o.ctx.close();
+  const m = await signIn(browser, 'manager', { viewport: { width: 1280, height: 900 } });
+  await expect(m.page.getByRole('link', { name: 'شعبه‌ها' })).toHaveCount(0);
+  expect((await m.page.request.get('/api/branches')).status()).toBe(403);
+  await m.ctx.close();
+});

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, NumberInput, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconAlertTriangle, IconCash, IconChevronRight, IconMinus, IconPlus, IconSend, IconTrash, IconUser } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCash, IconChevronRight, IconMinus, IconPlus, IconSend, IconToolsKitchen2, IconTrash, IconUser } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LINE_LABEL, PAY_LABEL, PHASE_LABEL, formatNumber, formatTime, formatToman, type LineAction, type MenuItem, type Order, type OrderLine } from '@narenj/contracts';
 import { api, newKey, HttpError } from '@/lib/api';
@@ -18,7 +18,7 @@ import { OptionSheet, type Picked } from './OptionSheet';
 import { CloseSheet, type CloseBody } from './CloseSheet';
 import { PHASE_COLOR } from './OrderList';
 
-const LINE_COLOR = { new: 'blue', sent: 'yellow', preparing: 'orange', ready: 'teal', cancelled: 'gray' } as const;
+const LINE_COLOR = { new: 'blue', sent: 'yellow', preparing: 'orange', ready: 'teal', served: 'green', cancelled: 'gray' } as const;
 
 export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () => void }) {
   const { can, me, branchId } = useSession();
@@ -94,6 +94,11 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
     toastOk('به آشپزخانه ارسال شد');
     if (r.data?.warnings?.length) toastError(new HttpError(0, { code: 'low', message: `موجودی منفی شد: ${[...new Set(r.data.warnings.map((w) => w.ingredient))].join('، ')}` }));
   }
+  // "handed to the guest": a ready dish is marked served by the kitchen or by whoever carries it; once everything is ready or served the bill can be closed
+  const canServe = can('order.edit') || can('kitchen.work');
+  const ready = live.filter((l) => l.status === 'ready' && !l.pending);
+  const serveOne = (line: OrderLine) => transition(line, 'serve');
+  const serveAll = () => act(async () => { for (const l of ready) await api(`/order-lines/${l.id}/transition`, { body: { action: 'serve' } }); }, 'تحویل ثبت شد');
   const setQty = (line: OrderLine, qty: number) => qty >= 1 ? act(() => api(`/order-lines/${line.id}`, { method: 'PATCH', body: { qty, expectedVersion: line.version } })) : undefined;
   const discount = (percent: number) => act(() => api(`/orders/${id}/discount`, { body: { percent, expectedVersion: order!.version } }), 'تخفیف اعمال شد');
   function cancelOrder() {
@@ -113,6 +118,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
   const actions = open && (
     <Stack gap={4}>
     {!online && <Text size="xs" c="dimmed" ta="center">آفلاین: ثبت و ارسال در صف می‌ماند. بستن صورتحساب، تخفیف و لغو فقط وقتی اینترنت وصل است.</Text>}
+    {canServe && ready.length > 0 && <Button size={mobile ? 'lg' : 'md'} color="green" variant="light" leftSection={<IconToolsKitchen2 size={18} />} loading={busy} onClick={serveAll}>{ready.length > 1 ? `همه تحویل داده شد (${formatNumber(ready.length)})` : 'تحویل داده شد'}</Button>}
     <Group grow wrap="nowrap" gap="xs">
       {can('order.send') && <Button size={mobile ? 'lg' : 'md'} leftSection={<IconSend size={18} />} disabled={!newCount || busy || !!order.queued?.send} loading={busy} onClick={sendAll}>{order.queued?.send ? 'ارسال در صف' : `ارسال ${newCount ? `(${formatNumber(newCount)})` : ''}`}</Button>}
       {can('order.close') && <Button size={mobile ? 'lg' : 'md'} color="teal" variant="light" leftSection={<IconCash size={18} />} disabled={!live.length || busy || isLocal || !!order.queued || !online} onClick={() => { refetch(); setClosing(true); }}>{mobile ? 'بستن حساب' : 'بستن صورتحساب'}</Button>}
@@ -169,6 +175,7 @@ export function OrderEditor({ id: idProp, onBack }: { id: string; onBack?: () =>
                     <ActionIcon size="lg" variant="default" aria-label="زیاد" disabled={busy} onClick={() => setQty(l, l.qty + 1)}><IconPlus size={16} /></ActionIcon>
                   </Group>
                 ) : <Text fw={700}>×{formatNumber(l.qty)}</Text>}
+                {open && canServe && l.status === 'ready' && !l.pending && <Button size="compact-sm" color="green" variant="light" disabled={busy} onClick={() => serveOne(l)}>تحویل شد</Button>}
                 {l.pending ? <ActionIcon size="lg" color="red" variant="subtle" aria-label="حذف از صف" onClick={() => dequeue(l.id.slice(8))}><IconTrash size={18} /></ActionIcon> : open && l.status !== 'cancelled' && can('order.cancel') && <ActionIcon size="lg" color="red" variant="subtle" aria-label="لغو قلم" disabled={busy} onClick={() => cancelLine(l)}><IconTrash size={18} /></ActionIcon>}
               </Group>}
               <Divider mt={open ? 'sm' : 'xs'} />

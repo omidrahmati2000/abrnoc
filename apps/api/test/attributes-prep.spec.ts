@@ -18,7 +18,7 @@ describe('dynamic attributes and preparation time', () => {
   it('a restaurant defines its own attributes: each type is validated, definitions are per restaurant, presets are one click', async () => {
     const tags = (await owner.post('/api/menu/attributes').send({ key: 'team_tags', label: 'برچسب‌های ما', type: 'multiselect', options: [{ value: 'signature', label: 'ویژهٔ ما' }, { value: 'family', label: 'خانوادگی' }] }).expect(201)).body.id;
     await owner.post('/api/menu/attributes').send({ key: 'caffeine_mg', label: 'کافئین', type: 'number', unit: 'mg' }).expect(201);
-    await owner.post('/api/menu/attributes').send({ key: 'organic', label: 'حلال', type: 'boolean' }).expect(201);
+    await owner.post('/api/menu/attributes').send({ key: 'organic', label: 'ارگانیک', type: 'boolean' }).expect(201);
     await owner.post('/api/menu/attributes').send({ key: 'note', label: 'یادداشت', type: 'text', customerVisible: false }).expect(201);
     await owner.post('/api/menu/attributes').send({ key: 'team_tags', label: 'دوباره', type: 'text' }).expect(409);                 // key already used
     await owner.post('/api/menu/attributes').send({ key: 'Bad Key', label: 'x', type: 'text' }).expect(400);
