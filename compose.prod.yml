@@ -1,0 +1,138 @@
+# PRODUCTION stack.   ./scripts/prod.sh up        (reads .env.production; see .env.production.example)
+# What differs from the demo and dev stacks, on purpose:
+#   * settings that make a deployment unsafe are fixed here, not read from the environment (APP_ENV=production, COOKIE_SECURE=true, no demo data, no login hints)
+#   * the database is never published to a port; only Caddy listens (80/443). Two networks: edge (web) and backend (api, db, backups)
+#   * data lives in named volumes with fixed names (narenj_prod_pgdata, narenj_prod_backups, narenj_prod_caddy_data) that survive `down` and rebuilds
+#   * a backup container writes a compressed dump every day and keeps the last N days (it is NOT an off-site copy: copy the volume elsewhere)
+#   * containers restart on failure, have healthchecks, memory limits, rotated logs, read-only filesystems and no extra Linux capabilities
+name: narenj-prod
+x-hardened: &hardened
+  restart: always
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+x-web: &web
+  <<: *hardened
+  read_only: true
+  tmpfs: ["/tmp"]
+  networks: [edge, backend]
+x-api-env: &apienv
+  APP_ENV: production
+  NODE_ENV: production
+  COOKIE_SECURE: "true"
+  DEMO_HINTS: "false"
+  SEED_DEMO: "false"
+  DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.production}@db:5432/narenj
+  MIGRATE_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}@db:5432/narenj
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+  PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:?set a strong PLATFORM_ADMIN_PASSWORD in .env.production}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  MEDIA_DIR: /data/media
+services:
+  db:
+    <<: *hardened
+    cap_drop: []                     # postgres needs chown/setuid at first start
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    image: postgres:17-alpine
+    shm_size: 256mb
+    environment: { POSTGRES_DB: narenj, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}" }
+    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-256MB}", "-c", "max_connections=200", "-c", "idle_in_transaction_session_timeout=30000",
+              "-c", "log_min_duration_statement=500", "-c", "log_lock_waits=on", "-c", "checkpoint_timeout=15min"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    deploy: { resources: { limits: { memory: "${DB_MEMORY:-1g}" } } }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d narenj"], interval: 5s, timeout: 3s, retries: 20 }
+
+  migrate:                           # one-shot, owner role. Never seeds demo data.
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
+    command: ["sh", "-c", "node dist/cli/migrate.js && node dist/cli/bootstrap.js && node dist/cli/media-offload.js && node dist/cli/media-gc.js"]
+    volumes: [media:/data/media]
+    environment: *apienv
+    depends_on: { db: { condition: service_healthy } }
+    networks: [backend]
+    restart: "no"
+
+  api:
+    <<: *hardened
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
+    read_only: true
+    tmpfs: ["/tmp"]
+    volumes: [media:/data/media]          # the only writable path of the API container: uploaded photos
+    environment: *apienv
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [edge, backend]
+    deploy: { resources: { limits: { memory: "${API_MEMORY:-512m}", cpus: "${API_CPUS:-2}" } } }
+
+  staff:
+    <<: *web
+    build: { context: ., dockerfile: infra/docker/staff.Dockerfile }
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+    deploy: { resources: { limits: { memory: "${WEB_MEMORY:-384m}" } } }
+    healthcheck: { test: ["CMD-SHELL", "nc -z 127.0.0.1 3000"], interval: 15s, timeout: 3s, retries: 5 }
+
+  admin:
+    <<: *web
+    build: { context: ., dockerfile: infra/docker/admin.Dockerfile }
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+    deploy: { resources: { limits: { memory: "${WEB_MEMORY:-384m}" } } }
+    healthcheck: { test: ["CMD-SHELL", "nc -z 127.0.0.1 3003"], interval: 15s, timeout: 3s, retries: 5 }
+
+  menu:
+    <<: *web
+    build: { context: ., dockerfile: infra/docker/menu.Dockerfile }
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+    deploy: { resources: { limits: { memory: "${WEB_MEMORY:-384m}" } } }
+    healthcheck: { test: ["CMD-SHELL", "nc -z 127.0.0.1 3002"], interval: 15s, timeout: 3s, retries: 5 }
+
+  caddy:
+    <<: *hardened
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    image: caddy:2
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:?set SITE_ADDRESS (your domain) in .env.production}" }
+    volumes:
+      - ./infra/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data                 # certificates: losing this volume means re-issuing them (rate limits apply)
+      - caddy_config:/config
+    networks: [edge]
+    depends_on: [api, staff, admin, menu]
+
+  backup:                              # daily compressed dump + globals (roles). Keep BACKUP_KEEP_DAYS days. Restore: ./scripts/prod.sh restore <file>
+    <<: *hardened
+    cap_drop: []
+    image: postgres:17-alpine
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}", BACKUP_KEEP_DAYS: "${BACKUP_KEEP_DAYS:-14}", BACKUP_INTERVAL_SECONDS: "${BACKUP_INTERVAL_SECONDS:-86400}" }
+    volumes: [backups:/backups, "media:/media-data:ro"]   # a path the postgres image does not have, so this mount can never seed the volume with root-owned folders
+    networks: [backend]
+    depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }   # migrate (api image) must be the first to mount the media volume: it creates it owned by the API user
+    # "unhealthy" = no successful dump within about two intervals. `./scripts/prod.sh status` shows it; nothing here sends an alert, so point an external monitor at it.
+    healthcheck: { test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'narenj-*.dump' -mmin -$$(( BACKUP_INTERVAL_SECONDS / 30 + 10 )))\""], interval: 10m, timeout: 10s, retries: 1, start_period: 15m }
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          ts=$$(date +%Y%m%d-%H%M%S)
+          if pg_dump -h db -U postgres -d narenj -Fc -f /backups/narenj-$$ts.dump.tmp && pg_dumpall -h db -U postgres --globals-only -f /backups/globals-$$ts.sql; then
+            # photos are immutable files, so an archive taken right AFTER the dump contains every photo the dump refers to
+            tar -czf /backups/media-$$ts.tar.gz -C /media-data . && mv /backups/narenj-$$ts.dump.tmp /backups/narenj-$$ts.dump && echo "backup ok $$ts"
+            find /backups \( -name 'narenj-*.dump' -o -name 'globals-*.sql' -o -name 'media-*.tar.gz' \) -mtime +$$BACKUP_KEEP_DAYS -delete
+          else
+            echo "BACKUP FAILED $$ts" >&2
+          fi
+          sleep $$BACKUP_INTERVAL_SECONDS
+        done
+
+networks:
+  edge: {}
+  backend: { internal: true }          # no route to the internet: the database and backups cannot be reached from outside
+
+volumes:
+  pgdata: { name: narenj_prod_pgdata }
+  backups: { name: narenj_prod_backups }
+  media: { name: narenj_prod_media }
+  caddy_data: { name: narenj_prod_caddy_data }
+  caddy_config: { name: narenj_prod_caddy_config }

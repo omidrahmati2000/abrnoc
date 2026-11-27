@@ -1,0 +1,264 @@
+# API test run (verbose), 2026-11-27T17:51Z
+# command: ./scripts/test.sh --verbose --reporters=default  (throwaway PostgreSQL 17, real RLS)
+PASS test/realtime.spec.ts (7.611 s)
+  real-time: the database announces changes, screens re-read over a WebSocket
+    ✓ refuses a socket without a session, with a foreign Origin, or with a made-up cookie (109 ms)
+    ✓ a change in the restaurant reaches its screens at once; orders, lines, kitchen, stock and menu each announce themselves (162 ms)
+    ✓ another restaurant never hears about it (942 ms)
+    ✓ a screen bound to one branch does not hear about the other branch of the same restaurant (924 ms)
+    ✓ a rolled-back change announces nothing; a committed one does (the notify is part of the transaction) (812 ms)
+    ✓ a session that ended cuts the socket; a client cannot send anything (95 ms)
+    ✓ at most 8 sockets per person (53 ms)
+    ✓ handshakes are rate-limited per address before any database work, and the instance has a total cap (68 ms)
+    ✓ X-Forwarded-For is believed only from our own (private) proxy; concurrent handshakes cannot slip past the per-user cap (56 ms)
+    ✓ an inbox message is pushed to its recipient only (953 ms)
+
+PASS test/notifications.spec.ts
+  notifications: rules, inbox, reminders, outside channels
+    ✓ every restaurant starts with sensible rules; only people with notify.manage can see or change them (29 ms)
+    ✓ low stock tells the storekeeper, the branch manager and the owner, once, then reminds, then closes when stock is back (217 ms)
+    ✓ running out is critical; reading and "mark all read" work; the inbox belongs to its owner (68 ms)
+    ✓ a count that disagrees with the system, a big discount and a forced close tell the owner and branch manager, never the person who did it (115 ms)
+    ✓ rules are the restaurant's: switch one off, change the threshold, name other people, scope to a branch (179 ms)
+    ✓ branches: a branch manager hears only about their branch; the owner about all (159 ms)
+    ✓ a webhook-only rule still sends (nobody needs to be in the inbox), and a named person from another branch is never told about this branch (161 ms)
+    ✓ DNS rebinding cannot reach the internal network: the address is checked at connection time (6 ms)
+    ✓ a branch manager cannot read or change the rules of a branch that is not theirs (61 ms)
+    ✓ low-stock edge cases: reaching the level exactly tells, a new level is judged at once, zero is "out", a restock closes both (148 ms)
+    outside channels (webhook)
+      ✓ one message per event (not per person), only for chosen rules and severities; failed sends are retried; the URL is shown masked (252 ms)
+      ✓ the sender refuses private addresses, plain http and redirects (an owner cannot aim it at the internal network) (4 ms)
+
+PASS test/hardening.spec.ts
+  review hardening
+    ✓ a staff manager cannot take over, reset or deactivate someone more privileged (owner) (335 ms)
+    ✓ closing a bill cannot interleave with a quantity edit or cancellation of one of its lines (410 ms)
+    ✓ "block negative stock" holds under concurrent sends (only what is in stock can be sold) (236 ms)
+    ✓ one open tab per table: a second create returns the existing order; blank/takeaway are unaffected (73 ms)
+    ✓ a reused idempotency key cannot return a line of a different order (62 ms)
+    ✓ cancelling a whole order while its lines are being worked never deadlocks or corrupts (583 ms)
+    ✓ simultaneous creates for one table yield exactly one open order (18 ms)
+    ✓ many orders that share ingredients can be sent at the same time (and double-tapped) without deadlocks (1211 ms)
+
+PASS test/branding.spec.ts
+  customer menu: branding, photos, detail pages
+    ✓ uploads are validated by CONTENT: real images only, size-limited; SVG and fakes are refused (59 ms)
+    ✓ owner sets template, accent colour, tagline and logo; the public menu reflects it; bad values are rejected (57 ms)
+    ✓ the logo is served publicly with safe, cacheable headers; an unreferenced upload is never served (51 ms)
+    ✓ item photo + opt-in detail page: details are public only when the item is switched on; input is strictly validated (46 ms)
+    ✓ tenant isolation: another restaurant cannot use or read your media; public media of an inactive item is not served (41 ms)
+    ✓ image DIMENSIONS are bounded server-side (a tiny file cannot claim a gigantic bitmap) (18 ms)
+    ✓ turning "show photos" off hides item photos at the source (menu payload AND media URL); the logo stays (55 ms)
+    ✓ abandoned uploads are garbage-collected and each tenant has a media quota (24 ms)
+    ✓ the large JSON body limit applies ONLY to the upload route (5 ms)
+  public menu micro-cache
+    ✓ serves repeated guest reads from one query per TTL and still reflects a change after it expires (1422 ms)
+
+PASS test/platform-admin.spec.ts
+  platform admin
+    ✓ requires an admin session; a tenant login is not an admin login (and vice versa) (121 ms)
+    ✓ support can only view tenants; platform owner can create and suspend (23 ms)
+    ✓ creates a tenant with its first branch and an owner who can sign in with the one-time password (231 ms)
+    ✓ suspending a tenant signs everyone out and blocks login and the public menu; reactivating restores them (899 ms)
+    ✓ admin sees tenant METADATA only, never business data (31 ms)
+    ✓ manages admin accounts: create, role limits, last-owner and self-deactivation protection, sessions revoked (209 ms)
+    ✓ an operator changes their own password: wrong current is refused, other sessions are revoked, the new one works (338 ms)
+    ✓ the last active platform owner cannot be deactivated by another owner either (91 ms)
+    ✓ the public config endpoint only exposes the demo-hints flag (default off outside a demo stack) (2 ms)
+    ✓ login and logout are audited too (44 ms)
+    ✓ every mutation is written to the admin audit log (8 ms)
+
+PASS test/identity-v2.spec.ts
+  identity: accounts, memberships and role assignments
+    ✓ a person can hold several roles in one restaurant: their permissions are the union (52 ms)
+    ✓ roles can differ per branch: cashier in one branch, storekeeper in the other (125 ms)
+    ✓ a branch manager runs ONE branch: no other branch, no restaurant-level power, can only staff their own branch (183 ms)
+    ✓ the owner sees every branch; consolidated roles keep working (6 ms)
+    ✓ one PERSON in several restaurants: invitation, consent, switching, and no way to reach the other restaurant (279 ms)
+    ✓ a declined invitation disappears; an unknown or unconfirmed account cannot be invited (184 ms)
+    ✓ the last owner rule counts people, not rows; removing the only owner role is refused (22 ms)
+    ✓ the owner gets one picture of every branch; a branch manager only theirs (21 ms)
+    ✓ a branch manager sees only the part of a person that is inside their branch; two owners cannot remove each other at the same moment (126 ms)
+
+PASS test/options.spec.ts
+  item options: sizes and add-ons
+    ✓ owner defines sizes + add-ons (with an add-on stock recipe); invalid definitions and unauthorised users are refused (87 ms)
+    ✓ the server prices the line from size + add-ons (client prices are ignored); bad choices are refused (78 ms)
+    ✓ stock: base recipe x size factor + add-on recipes x quantity, summed per ingredient; cancel returns exactly that; sizes without a recipe are fine (324 ms)
+    ✓ orders snapshot their options: editing or deleting sizes/add-ons later never changes an existing bill; kitchen sees the options (68 ms)
+    ✓ the public menu lists sizes (absolute prices) and add-ons; the listed price is the default size (30 ms)
+    ✓ never shows (or charges) a negative price: a size discount larger than the item price floors at 0 everywhere (41 ms)
+    ✓ factors and quantities too small to store are rejected up front (not as a database error) (19 ms)
+    ✓ stock follows the recipe in force WHEN THE FOOD IS COOKED (send time); the price is fixed when the line is entered; the return is exactly what was taken (111 ms)
+    ✓ editing recipes while sends are in flight never errors or deadlocks (223 ms)
+
+PASS test/payments.spec.ts
+  payments: closing a bill records how it was paid
+    ✓ a bill cannot be closed without saying how it was paid (145 ms)
+    ✓ one tap pays the whole bill; the closed order carries its payments; a tip is kept apart from the sale (93 ms)
+    ✓ a split bill: the parts must add up to the total exactly (too little or too much is refused and nothing is saved) (158 ms)
+    ✓ bad input is rejected: legacy method, zero or negative amounts, both shapes at once; a second close does not pay twice (320 ms)
+    ✓ a free bill (100% discount) needs no payment and takes none (210 ms)
+    ✓ day close: totals by method per cashier, tips apart, difference zero; a cashier sees only their own bills; the owner sees everyone (238 ms)
+    ✓ payments are append-only for the app role and invisible to another restaurant (144 ms)
+    ✓ the end-of-day count is a record: cashier counts their drawer, the manager the branch; the difference is stored with it; the latest count wins (171 ms)
+    ✓ a count is validated: a day, at least one figure, not in the future, not older than a month, and only for people who see the day close (63 ms)
+
+PASS test/accountability.spec.ts
+  per-staff accountability
+    ✓ open tables are shared across the floor; closed history is private to whoever handled it (159 ms)
+    ✓ each cashier gets their own sales report; the manager gets the per-staff comparison; cashiers cannot see it (199 ms)
+    ✓ shared data stays shared: any cashier can switch item availability, none can change prices (35 ms)
+    ✓ every sensitive action is attributable to the person who did it (5 ms)
+    ✓ branches are listed in a stable creation order (the owner's default branch must not change between environments) (1237 ms)
+
+PASS test/waiter.spec.ts
+  waiter role and customer contact
+    ✓ the waiter session carries exactly the floor permissions (24 ms)
+    ✓ takes a table order with guest name and phone (Persian digits normalised) (68 ms)
+    ✓ accepts +98 / 98 / bare spellings, rejects junk, and both fields are optional (60 ms)
+    ✓ every waiter sees all currently open tabs (to follow up a colleague's table) (51 ms)
+    ✓ a waiter has NO history: closed and cancelled orders are invisible to them, even their own and even today (98 ms)
+    ✓ visibility is permission data: a role without order.view.others sees only its own open tabs; history is a separate switch (153 ms)
+    ✓ a waiter cannot close, discount, or run the kitchen/stock/reports (45 ms)
+    ✓ a waiter may cancel their own unstarted order but not food that is already cooking (82 ms)
+    ✓ one open tab per table also holds across waiters: the second waiter is pointed at the existing tab (11 ms)
+    ✓ guest details can be added later; the kitchen sees the name but never the phone (92 ms)
+    ✓ audit never stores the full phone; the cashier closes it (76 ms)
+    ✓ another restaurant never sees these orders (9 ms)
+    ✓ the owner can still customise the waiter role (permissions are data, not code) (8 ms)
+
+PASS test/staff.spec.ts
+  staff management
+    ✓ owner creates staff who can sign in with the role they were given; others cannot manage staff (134 ms)
+    ✓ validates input and rejects duplicates and missing branches (93 ms)
+    ✓ deactivating or resetting a password signs the person out immediately (266 ms)
+    ✓ never leaves the restaurant without an owner or lets the owner lock themself out (84 ms)
+    ✓ users can change their own password (current required); other devices are signed out (217 ms)
+    ✓ tenant B cannot see or change tenant A staff (79 ms)
+
+PASS test/media-storage.spec.ts
+  photos are files, not database rows
+    ✓ an upload writes one file under <tenant>/<id>; the row keeps metadata and the key, never the bytes (23 ms)
+    ✓ the public endpoint serves the file once the photo is on the live menu, and 404s if the file is missing (28 ms)
+    ✓ a legacy row that still holds bytes keeps being served, and media-offload moves it to a file idempotently (770 ms)
+    ✓ garbage collection removes only unreferenced files that are old enough (222 ms)
+    ✓ the store refuses any key that is not <uuid>/<uuid>, so a key can never leave the media directory (1 ms)
+
+PASS test/attributes-prep.spec.ts
+  dynamic attributes and preparation time
+    ✓ a restaurant defines its own attributes: each type is validated, definitions are per restaurant, presets are one click (58 ms)
+    ✓ item values are checked against the definitions; the menu returns them; unknown keys and wrong types are refused (57 ms)
+    ✓ options can grow, but one that items use cannot be removed; a switched-off attribute stops accepting values but keeps what is stored (33 ms)
+    ✓ customers see only the attributes the restaurant chose to show (and the prep time on the detail page) (14 ms)
+    ✓ a sent line carries the estimate it was given and how busy the kitchen was; the order shows when it should be ready (76 ms)
+
+PASS test/rbac.spec.ts
+  RBAC
+    ✓ system roles come seeded; owner always holds the whole catalog and is locked (19 ms)
+    ✓ a custom role works end to end: a "floor manager" who can discount without a cap but cannot touch staff or menu (226 ms)
+    ✓ permission edits apply on the very next request (no re-login) (98 ms)
+    ✓ privilege escalation is blocked: nobody grants or assigns what they do not hold (139 ms)
+    ✓ deleting a role is blocked while people hold it; unknown permissions are rejected (52 ms)
+    ✓ roles are tenant-scoped: B cannot see, edit, delete or assign A roles (52 ms)
+    ✓ a route nobody declared permissions for stays closed; sign-in still needed for self-service (2 ms)
+
+PASS test/e2e-shift.spec.ts
+  E2E: a full service shift
+    ✓ runs the whole shift and every number reconciles (638 ms)
+
+PASS test/concurrency.spec.ts
+  concurrency on one order
+    ✓ keeps every line when many staff add items simultaneously (66 ms)
+    ✓ a double-tapped add (same client key) creates one line (30 ms)
+    ✓ simultaneous sends of one line consume stock exactly once (65 ms)
+    ✓ two cashiers discounting from the same screen: one wins, one gets a loud conflict (29 ms)
+    ✓ kitchen and waiter touching different lines never conflict; cancelling a started line is refused for cashier (67 ms)
+    ✓ cancelling an unstarted sent line returns exactly what it consumed (60 ms)
+    ✓ close racing an add: the bill closed is always the bill that was shown (425 ms)
+
+PASS test/isolation.spec.ts
+  tenant isolation
+    ✓ API: B cannot read, modify or reference anything of A (guessing real ids) (54 ms)
+    ✓ API: listings contain only the caller's tenant (14 ms)
+    ✓ public QR menu: token is the only key, shows only that branch's restaurant, and is read-only (17 ms)
+    ✓ database: with tenant B set, every table hides A; with no tenant set, every table is empty (fail closed) (32 ms)
+    ✓ database: composite foreign keys reject a cross-tenant reference even with the right tenant set (1 ms)
+    ✓ roles: staff can only do their own job (134 ms)
+
+PASS test/price-history.spec.ts
+  price history: every price is a record, never an overwrite
+    ✓ a new item starts with one record; each real change adds one (newest first) with who and the old price (26 ms)
+    ✓ saving the same price, or editing something else, writes nothing (24 ms)
+    ✓ branch prices, size differences and add-on prices are recorded too, with names and the branch (43 ms)
+    ✓ the database itself records a price change made outside the API (trigger), and the app role cannot rewrite or delete history (9 ms)
+    ✓ past bills keep the price they were sold at, and another restaurant cannot read this history (78 ms)
+
+PASS test/insights.spec.ts
+  ingredient insights and lifecycle
+    ✓ splits consumption into base / size / add-on, names the orders, and nets a cancelled line to zero (307 ms)
+    ✓ lets a tenant define and archive its own materials, but protects recipes and units (134 ms)
+    ✓ rejects incompatible units and invalid quantities at the boundary (AC-12) (96 ms)
+
+PASS test/balances.spec.ts
+  stock balances (running total of the ledger)
+    ✓ matches SUM(ledger) after seeding, sends, cancels, receipts, waste and counts (256 ms)
+    ✓ stays exact under concurrent sends, and the app role can neither write nor delete balances (330 ms)
+
+PASS test/rls-coverage.spec.ts
+  row-level security covers every tenant table (discovered, not listed)
+    ✓ discovers a realistic number of tenant tables (guards against the discovery query silently finding nothing) (1 ms)
+    ✓ every tenant table has RLS enabled and at least one policy
+    ✓ as the app role: no tenant set => zero rows everywhere; tenant B set => no row of any other tenant is visible (36 ms)
+    ✓ documents the accepted limit: the app role itself can switch tenant if it can run arbitrary SQL (DECISIONS R-7) (1 ms)
+
+PASS test/variant-recipe.spec.ts
+  size-specific stock consumption (not one fixed multiplier)
+    ✓ uses base x factor + this size's own per-ingredient delta; unrelated materials stay at the base amount (217 ms)
+    ✓ rejects zero deltas, duplicates and unknown sizes; cashiers cannot edit them; audit is written (103 ms)
+
+PASS test/policies.spec.ts
+  tenant policies and domain events
+    ✓ cashier discount cap comes from the restaurant settings, not from code (56 ms)
+    ✓ "block negative stock" policy rolls the whole send back; default policy only warns (70 ms)
+    ✓ writes domain events to the outbox in the same transaction as the change (54 ms)
+
+PASS test/pagination.spec.ts
+  history paging and filters
+    ✓ stock history: pages through every movement exactly once, and filters by kind (207 ms)
+    ✓ order history: pages by cursor, searches by table or number, filters by day (141 ms)
+
+PASS test/workflow.spec.ts
+  full service workflow
+    ✓ runs a table from first drink to closed bill; retries never double-consume; history is immutable (347 ms)
+
+PASS test/config.spec.ts
+  production config fails closed
+    ✓ boots with a complete production setup (1 ms)
+    ✓ refuses to boot with insecure cookies (2 ms)
+    ✓ refuses to boot with demo hints on
+    ✓ refuses to boot with demo seed on (1 ms)
+    ✓ refuses to boot with demo seed unset (compose default is true)
+    ✓ refuses to boot with no operator password
+    ✓ refuses to boot with demo operator password
+    ✓ refuses to boot with short operator password
+    ✓ the demo environment (default) is unaffected (1 ms)
+
+PASS test/architecture.spec.ts
+  module boundaries
+    ✓ catalog imports other modules only through their public index (1 ms)
+    ✓ identity imports other modules only through their public index (1 ms)
+    ✓ inventory imports other modules only through their public index
+    ✓ notifications imports other modules only through their public index (1 ms)
+    ✓ ordering imports other modules only through their public index
+    ✓ platform-admin imports other modules only through their public index (1 ms)
+    ✓ public-menu imports other modules only through their public index
+    ✓ reporting imports other modules only through their public index (1 ms)
+    ✓ platform never depends on a bounded context
+    ✓ no module reads or writes tables owned by another context (outside reporting read-models) (5 ms)
+
+Test Suites: 27 passed, 27 total
+Tests:       174 passed, 174 total
+Snapshots:   0 total
+Time:        61.948 s
+Ran all test suites.

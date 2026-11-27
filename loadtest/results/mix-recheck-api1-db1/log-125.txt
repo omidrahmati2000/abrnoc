@@ -1,0 +1,63 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=99.52%
+
+    http_req_duration{kind:read}
+    ✗ 'p(95)<300' p(95)=381.73ms
+
+    http_req_duration{kind:write}
+    ✓ 'p(95)<600' p(95)=374.86ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.46%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 17607  97.815772/s
+    checks_succeeded...: 99.52% 17523 out of 17607
+    checks_failed......: 0.47%  84 out of 17607
+
+    ✓ public menu 200
+    ✗ login 200
+      ↳  89% — ✓ 568 / ✗ 68
+    ✓ orders 200
+    ✓ menu 200
+    ✓ kitchen 200
+    ✗ order created
+      ↳  94% — ✓ 296 / ✗ 16
+    ✓ line added
+    ✓ sent
+    ✓ prepare
+    ✓ ready
+    ✓ closed
+
+    CUSTOM
+    business_errors................: 16     0.088888/s
+    order_cycle_ms.................: avg=3.07s   p(50)=2.44s   p(95)=5.12s    p(99)=7.25s    max=7.65s
+    orders_closed..................: 296    1.644429/s
+
+    HTTP
+    http_req_duration..............: avg=70.48ms p(50)=12.09ms p(95)=380.93ms p(99)=790.85ms max=2.65s
+      { expected_response:true }...: avg=70.66ms p(50)=12.12ms p(95)=381.73ms p(99)=791.33ms max=2.65s
+      { kind:read }................: avg=61.88ms p(50)=11.16ms p(95)=381.73ms p(99)=777.45ms max=1s   
+      { kind:write }...............: avg=86.35ms p(50)=13.51ms p(95)=374.86ms p(99)=889.23ms max=2.65s
+    http_req_failed................: 0.46%  84 out of 18028
+    http_reqs......................: 18028  100.154639/s
+
+    EXECUTION
+    iteration_duration.............: avg=5.73s   p(50)=4s      p(95)=8.71s    p(99)=1m0s     max=2m53s
+    iterations.....................: 11699  64.99385/s
+    vus............................: 51     min=51          max=443
+    vus_max........................: 462    min=462         max=462
+
+    NETWORK
+    data_received..................: 87 MB  484 kB/s
+    data_sent......................: 4.1 MB 23 kB/s
+
+
+
+time="2026-11-27T17:36:36Z" level=error msg="thresholds on metrics 'http_req_duration{kind:read}' have been crossed"

@@ -1,0 +1,25 @@
+lt2 ledger rows: 2380262
+## tenant lt1_, 1 concurrent cashiers
+ order_cycle_ms.................: avg=94.83ms p(50)=81ms p(95)=166ms p(99)=217ms max=255ms 
+ orders_closed..................: 316 10.505083/s
+## tenant lt1_, 5 concurrent cashiers
+ order_cycle_ms.................: avg=91.96ms p(50)=85ms p(95)=129ms p(99)=247.39ms max=450ms 
+ orders_closed..................: 1624 53.990637/s
+## tenant lt1_, 10 concurrent cashiers
+ order_cycle_ms.................: avg=156.73ms p(50)=135ms p(95)=300ms p(99)=471ms max=626ms 
+ orders_closed..................: 1901 63.10842/s
+## tenant lt1_, 20 concurrent cashiers
+ order_cycle_ms.................: avg=324.34ms p(50)=149ms p(95)=1.11s p(99)=1.48s max=3.37s
+ orders_closed..................: 1832 60.424242/s
+## tenant lt2_, 1 concurrent cashiers
+ order_cycle_ms.................: avg=101.72ms p(50)=92ms p(95)=165ms p(99)=209.3ms max=390ms 
+ orders_closed..................: 295 9.803561/s
+## tenant lt2_, 5 concurrent cashiers
+ order_cycle_ms.................: avg=81.47ms p(50)=78ms p(95)=109.29ms p(99)=146.66ms max=209ms 
+ orders_closed..................: 1835 60.982389/s
+## tenant lt2_, 10 concurrent cashiers
+ order_cycle_ms.................: avg=154.52ms p(50)=131ms p(95)=317.99ms p(99)=440ms max=741ms 
+ orders_closed..................: 1929 63.997049/s
+## tenant lt2_, 20 concurrent cashiers
+ order_cycle_ms.................: avg=367.96ms p(50)=207ms p(95)=1.27s p(99)=2.4s max=3.9s 
+ orders_closed..................: 1618 53.063443/s

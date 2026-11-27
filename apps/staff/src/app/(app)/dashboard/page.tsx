@@ -1,0 +1,69 @@
+'use client';
+import { BarChart } from '@mantine/charts';
+import { Alert, Badge, Card, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { formatDate, formatDateTime, formatDay, formatNumber, formatToman, type StaffReportRow } from '@narenj/contracts';
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { useStock } from '@/lib/hooks';
+import { DayClose } from '@/components/DayClose';
+import { OverviewCard } from '@/components/OverviewCard';
+
+interface Summary { daily: { day: string; orders: number; revenue: number }[]; top: { name: string; qty: number; gross: number }[] }
+interface AuditRow { id: number; action: string; entity: string; at: string; by: string | null; detail: Record<string, unknown> }
+const ACTION_LABEL: Record<string, string> = {
+  'order.close': 'بستن سفارش', 'order.discount': 'تخفیف', 'order.cancel': 'لغو سفارش', 'line.cancel': 'لغو قلم', 'line.cancel_started': 'لغو قلم در حال پخت',
+  'item.price_change': 'تغییر قیمت', 'item.update': 'ویرایش آیتم', 'item.create': 'آیتم جدید', 'recipe.update': 'ویرایش دستور پخت',
+  'branch_item.price': 'قیمت شعبه', 'branch_item.availability': 'موجودی/ناموجودی', 'ingredient.create': 'ماده جدید', 'ingredient.update': 'ویرایش ماده', 'variant_recipe.update': 'مصرف انبار اندازه', 'addon_recipe.update': 'مصرف انبار افزودنی', 'category.create': 'دستهٔ جدید',
+};
+
+export default function DashboardPage() {
+  const { branchId, branchName, can } = useSession();
+  const { data, isError } = useQuery({ queryKey: ['summary', branchId], queryFn: () => api<Summary>('/reports/summary?days=14'), refetchInterval: 30_000 });
+  const audit = useQuery({ queryKey: ['audit'], queryFn: () => api<AuditRow[]>('/audit?limit=25'), refetchInterval: 30_000, enabled: can('audit.view') });
+  const staff = useQuery({ queryKey: ['staff-report', branchId], queryFn: () => api<StaffReportRow[]>('/reports/staff?days=14'), refetchInterval: 30_000 });
+  const { data: stock = [] } = useStock();
+  const daily = data?.daily ?? [];
+  const total = daily.reduce((s, d) => s + d.revenue, 0), orders = daily.reduce((s, d) => s + d.orders, 0);
+  const last = daily[daily.length - 1];
+
+  return (
+    <Stack>
+      <OverviewCard />
+      <DayClose />
+      <Title order={3} mt="md">گزارش شعبهٔ {branchName} — ۱۴ روز اخیر</Title>
+      {isError && <Alert color="red" title="گزارش بارگذاری نشد">اتصال را بررسی کنید؛ هر چند ثانیه دوباره تلاش می‌شود. تا آن موقع عددها خالی‌اند، نه صفر واقعی.</Alert>}
+      {!data && !isError && <Text c="dimmed" size="sm">در حال بارگذاری…</Text>}
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+        <Card withBorder><Text c="dimmed" size="sm">فروش ۱۴ روز</Text><Text fw={800} fz={22}>{formatToman(total)}</Text></Card>
+        <Card withBorder><Text c="dimmed" size="sm">تعداد سفارش بسته‌شده</Text><Text fw={800} fz={22}>{formatNumber(orders)}</Text></Card>
+        <Card withBorder><Text c="dimmed" size="sm">میانگین هر سفارش</Text><Text fw={800} fz={22}>{formatToman(orders ? Math.round(total / orders) : 0)}</Text></Card>
+      </SimpleGrid>
+      <Card withBorder>
+        <Text fw={600} mb="xs">فروش روزانه (تومان) {last && <Text span c="dimmed" size="xs">· آخرین روز ثبت‌شده: {formatDate(last.day)}</Text>}</Text>
+        <BarChart h={220} dir="ltr" data={daily.map((d) => ({ روز: formatDay(d.day), فروش: d.revenue }))} dataKey="روز" series={[{ name: 'فروش', color: 'orange.6' }]}
+          valueFormatter={(v) => formatNumber(v)} tickLine="y" />
+      </Card>
+      <Card withBorder><Text fw={600} mb="xs">عملکرد هر کارمند (۱۴ روز)</Text>
+        {(staff.data ?? []).length === 0 && <Text c="dimmed" size="sm">در این بازه سفارشی بسته نشده است</Text>}
+        <Stack gap="xs">{(staff.data ?? []).map((r) => (
+          <Group key={r.userId} justify="space-between" wrap="nowrap" align="flex-start">
+            <div><Text fw={600}>{r.name}</Text><Text size="xs" c="dimmed">{formatNumber(r.orders)} سفارش · میانگین {formatToman(r.avgTicket)}</Text></div>
+            <div style={{ textAlign: 'end' }}><Text fw={700}>{formatToman(r.revenue)}</Text><Text size="xs" c="dimmed">تخفیف {formatToman(r.discounts)} · {formatNumber(r.cancels)} لغو</Text></div>
+          </Group>))}</Stack></Card>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <Card withBorder><Text fw={600} mb="xs">پرفروش‌ترین‌ها</Text>
+          {(data?.top ?? []).length === 0 && <Text c="dimmed" size="sm">هنوز فروشی ثبت نشده است</Text>}
+          <Table verticalSpacing={4}><Table.Tbody>{(data?.top ?? []).map((t) => <Table.Tr key={t.name}><Table.Td>{t.name}</Table.Td><Table.Td ta="end">{formatNumber(t.qty)} عدد</Table.Td><Table.Td ta="end" c="dimmed">{formatToman(t.gross)}</Table.Td></Table.Tr>)}</Table.Tbody></Table></Card>
+        <Card withBorder><Text fw={600} mb="xs">کم‌موجودی‌ها</Text>
+          {stock.filter((s) => s.low).length === 0 && <Text c="dimmed" size="sm">همه چیز بالاتر از حد سفارش است</Text>}
+          <Stack gap={4}>{stock.filter((s) => s.low).map((s) => <Group key={s.id} justify="space-between"><Text size="sm">{s.name}</Text><Badge color={s.negative ? 'red' : 'orange'} variant="light">{formatNumber(s.balance, 1)} / {formatNumber(s.parLevel)}</Badge></Group>)}</Stack></Card>
+      </SimpleGrid>
+      {can('audit.view') && <Card withBorder><Text fw={600} mb="xs">رویدادهای حساس اخیر (قیمت، تخفیف، لغو، دستور پخت)</Text>
+        {(audit.data ?? []).length === 0 && <Text c="dimmed" size="sm">رویداد حساسی ثبت نشده است</Text>}
+        <Table.ScrollContainer minWidth={520}><Table verticalSpacing={4}><Table.Tbody>
+          {(audit.data ?? []).map((a) => <Table.Tr key={a.id}><Table.Td><Text size="xs" c="dimmed">{formatDateTime(a.at)}</Text></Table.Td><Table.Td>{a.by ?? '—'}</Table.Td><Table.Td><Badge variant="light" color="gray">{ACTION_LABEL[a.action] ?? a.action}</Badge></Table.Td></Table.Tr>)}
+        </Table.Tbody></Table></Table.ScrollContainer></Card>}
+    </Stack>
+  );
+}

@@ -1,0 +1,5 @@
+## public menu, UNCACHED (MENU_CACHE_TTL_MS=0), api 1 vCPU + db 1 vCPU, offered 150/s
+ ✓ ok
+ http_req_duration..............: avg=4.51ms p(50)=3.85ms p(95)=9.61ms p(99)=16.65ms max=20.98ms
+ http_reqs......................: 3000 149.992973/s
+  CPU(% of 1 core) api 23  db 41

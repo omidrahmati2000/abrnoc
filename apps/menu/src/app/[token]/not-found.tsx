@@ -1,0 +1,1 @@
+export default function NotFound() { return <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: 'var(--muted)' }}><p>این منو پیدا نشد؛ لطفاً QR را دوباره اسکن کنید.</p></main>; }

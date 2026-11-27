@@ -1,0 +1,90 @@
+# DEVELOPMENT stack with hot reload.   docker compose -f compose.dev.yml up --build
+#   http://localhost:8080  everything behind Caddy (same routes as production)      :3000 staff  :3003 admin  :3002 menu  :3001 api  :5432 postgres
+# Edit anything under apps/ or packages/ on your machine: Next.js reloads the browser, the API restarts on save, contracts rebuild on save.
+# Data lives in its own volume (narenj-dev_pgdata) so it never mixes with the demo or production stacks. Reset it with: docker compose -f compose.dev.yml down -v
+name: narenj-dev
+x-src: &src
+  build: { context: ., dockerfile: infra/docker/dev.Dockerfile }
+  working_dir: /repo
+  volumes: &mounts
+    - ./apps:/repo/apps
+    - ./packages:/repo/packages
+    - contracts_dist:/repo/packages/contracts/dist
+    - media:/data/media                    # uploaded photos (files, not database rows)
+x-env: &env
+  DATABASE_URL: postgres://app_user:devpass@db:5432/narenj
+  MIGRATE_DATABASE_URL: postgres://postgres:devpass@db:5432/narenj
+  APP_DB_PASSWORD: devpass
+  DEMO_PASSWORD: narenj-demo
+  SEED_DEMO: "true"
+  DEMO_HINTS: "true"
+  APP_ENV: demo
+  COOKIE_SECURE: "false"
+  LOG_LEVEL: debug
+  MEDIA_DIR: /data/media
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_DB: narenj, POSTGRES_PASSWORD: devpass }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d narenj"], interval: 3s, timeout: 3s, retries: 20 }
+
+  contracts:                       # shared types: rebuilt on every save, picked up by api and the three apps
+    <<: *src
+    command: ["npx", "tsc", "-p", "packages/contracts", "--watch", "--preserveWatchOutput"]
+    healthcheck: { test: ["CMD-SHELL", "test -f /repo/packages/contracts/dist/index.js"], interval: 2s, timeout: 2s, retries: 60 }
+
+  migrate:                         # one-shot: schema + demo data (ts-node, no build step)
+    <<: *src
+    depends_on: { db: { condition: service_healthy }, contracts: { condition: service_healthy } }
+    command: ["sh", "-c", "npm run migrate && npx ts-node apps/api/src/cli/media-offload.ts && npm run seed"]
+    environment: *env
+    restart: "no"
+
+  api:
+    <<: *src
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    command: ["npm", "run", "dev:api"]
+    environment: *env
+    ports: ["3001:3001"]
+    volumes:
+      - ./apps:/repo/apps
+      - ./packages:/repo/packages
+      - contracts_dist:/repo/packages/contracts/dist
+      - media:/data/media
+      - api_dist:/repo/apps/api/dist          # compiled output stays inside Docker (no root-owned files on your disk)
+
+  staff:
+    <<: *src
+    depends_on: { api: { condition: service_started } }
+    command: ["npm", "run", "dev:staff"]
+    environment: { API_URL: "http://api:3001", WATCHPACK_POLLING: "true", HOSTNAME: 0.0.0.0 }
+    ports: ["3000:3000"]
+
+  admin:
+    <<: *src
+    depends_on: { api: { condition: service_started } }
+    command: ["npm", "run", "dev:admin"]
+    environment: { API_URL: "http://api:3001", WATCHPACK_POLLING: "true", HOSTNAME: 0.0.0.0 }
+    ports: ["3003:3003"]
+
+  menu:
+    <<: *src
+    depends_on: { api: { condition: service_started } }
+    command: ["npm", "run", "dev:menu"]
+    environment: { API_URL: "http://api:3001", WATCHPACK_POLLING: "true", HOSTNAME: 0.0.0.0 }
+    ports: ["3002:3002"]
+
+  caddy:
+    image: caddy:2
+    ports: ["${DEV_HTTP_PORT:-8080}:80"]
+    environment: { SITE_ADDRESS: ":80" }
+    volumes: ["./infra/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on: [api, staff, admin, menu]
+
+volumes:
+  pgdata:
+  media:
+  contracts_dist:
+  api_dist:

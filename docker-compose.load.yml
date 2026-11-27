@@ -1,0 +1,14 @@
+# Load-test override:  docker compose -f docker-compose.yml -f docker-compose.load.yml up -d
+# Publishes the API on the host (so k6 can address it directly, each virtual restaurant with its own X-Forwarded-For)
+# and caps CPU/RAM of api and db so the numbers describe a chosen "server size", not this workstation.
+services:
+  api:
+    ports: ["3001-3009:3001"]   # with --scale api=N each instance gets its own host port
+    cpus: ${API_CPUS:-1}
+    mem_limit: ${API_MEM:-1g}
+    environment:
+      LOG_LEVEL: warn
+      MENU_CACHE_TTL_MS: ${MENU_CACHE_TTL_MS:-10000}
+  db:
+    cpus: ${DB_CPUS:-1}
+    mem_limit: ${DB_MEM:-1g}

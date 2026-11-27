@@ -1,0 +1,20 @@
+node_modules
+.env
+*.log
+e2e/test-results
+e2e/playwright-report
+.env.production
+
+# uploaded photos when the API runs outside Docker (MEDIA_DIR default)
+data/
+
+# build output and tool state (never commit)
+.next/
+dist/
+test-results/
+*.tsbuildinfo
+.claude/
+.DS_Store
+.env.local
+.env.*.local
+loadtest/results/*/stats-*.txt

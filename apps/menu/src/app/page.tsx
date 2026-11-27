@@ -1,0 +1,1 @@
+export default function Home() { return <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: 'var(--muted)' }}><p>برای دیدن منو، QR روی میز را اسکن کنید.</p></main>; }

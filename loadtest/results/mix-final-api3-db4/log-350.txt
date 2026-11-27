@@ -1,0 +1,61 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=99.97%
+
+    http_req_duration{kind:read}
+    ✓ 'p(95)<300' p(95)=120.57ms
+
+    http_req_duration{kind:write}
+    ✓ 'p(95)<600' p(95)=214.05ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.02%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 51975  288.744753/s
+    checks_succeeded...: 99.97% 51962 out of 51975
+    checks_failed......: 0.02%  13 out of 51975
+
+    ✓ public menu 200
+    ✓ login 200
+    ✓ orders 200
+    ✓ menu 200
+    ✓ kitchen 200
+    ✗ order created
+      ↳  98% — ✓ 898 / ✗ 13
+    ✓ line added
+    ✓ sent
+    ✓ prepare
+    ✓ ready
+    ✓ closed
+
+    CUSTOM
+    business_errors................: 13     0.072221/s
+    order_cycle_ms.................: avg=2.49s   p(50)=2.15s  p(95)=4.24s    p(99)=5.27s    max=6.86s   
+    orders_closed..................: 898    4.988798/s
+
+    HTTP
+    http_req_duration..............: avg=32.17ms p(50)=6.7ms  p(95)=173.97ms p(99)=408.71ms max=1.35s   
+      { expected_response:true }...: avg=32.16ms p(50)=6.69ms p(95)=173.91ms p(99)=408.85ms max=1.35s   
+      { kind:read }................: avg=25.01ms p(50)=6.08ms p(95)=120.57ms p(99)=352.57ms max=701.12ms
+      { kind:write }...............: avg=38.98ms p(50)=7.37ms p(95)=214.05ms p(99)=472.29ms max=1.35s   
+    http_req_failed................: 0.02%  13 out of 53223
+    http_reqs......................: 53223  295.677961/s
+
+    EXECUTION
+    iteration_duration.............: avg=5.5s    p(50)=4s     p(95)=4.51s    p(99)=1m0s     max=2m54s   
+    iterations.....................: 34408  191.152082/s
+    vus............................: 142    min=142         max=1245
+    vus_max........................: 1264   min=1264        max=1264
+
+    NETWORK
+    data_received..................: 249 MB 1.4 MB/s
+    data_sent......................: 12 MB  67 kB/s
+
+
+

@@ -1,0 +1,6 @@
+{
+  "name": "@narenj/e2e",
+  "private": true,
+  "scripts": { "test": "playwright test", "test:headed": "playwright test --headed" },
+  "devDependencies": { "@playwright/test": "1.57.0", "@types/node": "^24.0.0", "typescript": "~5.9.2" }
+}

@@ -1,0 +1,82 @@
+# One command: ./scripts/start.sh   (creates .env with random secrets on first run, then builds and starts everything)
+name: narenj
+x-api-env: &apienv
+  DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD}@db:5432/narenj
+  MIGRATE_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/narenj
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run ./scripts/start.sh to create .env}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-narenj-demo}
+  SEED_DEMO: ${SEED_DEMO:-true}
+  PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+  MEDIA_DIR: /data/media
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: narenj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/start.sh to create .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d narenj"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: applies migrations as the DB owner, sets the restricted app_user password, seeds demo data once.
+  migrate:
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
+    depends_on: { db: { condition: service_healthy } }
+    command: ["sh", "-c", "node dist/cli/migrate.js && node dist/cli/media-offload.js && if [ \"$$SEED_DEMO\" = true ]; then node dist/cli/seed.js; fi && node dist/cli/media-gc.js"]
+    volumes: [media:/data/media]
+    environment:
+      <<: *apienv
+      SEED_DEMO: ${SEED_DEMO:-true}
+    restart: "no"
+
+  api:
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
+    restart: unless-stopped
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    volumes: [media:/data/media]
+    environment:
+      <<: *apienv
+      NODE_ENV: production
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DEMO_HINTS: ${DEMO_HINTS:-true}
+      APP_ENV: ${APP_ENV:-demo}
+
+  staff:
+    build: { context: ., dockerfile: infra/docker/staff.Dockerfile }
+    restart: unless-stopped
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+
+  admin:
+    build: { context: ., dockerfile: infra/docker/admin.Dockerfile }
+    restart: unless-stopped
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+
+  menu:
+    build: { context: ., dockerfile: infra/docker/menu.Dockerfile }
+    restart: unless-stopped
+    environment: { API_URL: "http://api:3001" }
+    depends_on: [api]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:-:80}" }
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, staff, menu, admin]
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:

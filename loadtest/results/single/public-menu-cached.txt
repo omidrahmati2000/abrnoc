@@ -1,0 +1,10 @@
+## public menu, CACHED (TTL 10 s), api 1 vCPU + db 1 vCPU, offered 600/s
+ ✓ ok
+ http_req_duration..............: avg=5.3ms p(50)=931.37µs p(95)=11.76ms p(99)=150.23ms max=423.11ms
+ http_reqs......................: 11937 596.816737/s
+  CPU(% of 1 core) api 56  db 1
+## public menu, CACHED (TTL 10 s), api 1 vCPU + db 1 vCPU, offered 1500/s
+ ✓ ok
+ http_req_duration..............: avg=4.89ms p(50)=618.87µs p(95)=34.84ms p(99)=69.45ms max=159.83ms
+ http_reqs......................: 29926 1490.868213/s
+  CPU(% of 1 core) api 73  db 0
