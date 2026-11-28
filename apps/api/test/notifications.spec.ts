@@ -222,11 +222,12 @@ describe('notifications: rules, inbox, reminders, outside channels', () => {
     await ownerSql("DELETE FROM notify.alert_state WHERE rule_key IN ('stock.low','stock.out')");
     const k0 = await count(keeper);
     const move = (kind: string, qty: number, reason = 'آزمون') => keeper.post('/api/stock/movements').set(br).send({ ingredientId: ing, kind, qty, reason }).expect(201);
-    const open = async (rule: string) => (await ownerSql('SELECT count(*)::int AS n FROM notify.alert_state WHERE rule_key = $1 AND subject = $2', [rule, ing])).rows[0].n;
+    const open = async (rule: string, branch = A.branches[0].id) => (await ownerSql('SELECT count(*)::int AS n FROM notify.alert_state WHERE rule_key = $1 AND subject = $2 AND branch_id = $3', [rule, ing, branch])).rows[0].n;
     await move('receipt', 100);                                                                                // 100 on the shelf, no level set: silence
     expect(await count(keeper)).toBe(k0);
     await owner.patch(`/api/ingredients/${ing}`).send({ parLevel: 100 }).expect(200);                          // level == balance: "reached" counts, at once
-    expect(await count(keeper)).toBe(k0 + 1); expect(await open('stock.low')).toBe(1);
+    expect(await count(keeper)).toBeGreaterThanOrEqual(k0 + 1); expect(await open('stock.low')).toBe(1);
+    expect(await open('stock.out', A.branches[1].id)).toBe(1);                                                // a branch that never held it has nothing on the shelf: it is told too
     await owner.patch(`/api/ingredients/${ing}`).send({ parLevel: 50 }).expect(200);                           // lowering the level above the balance closes it
     expect(await open('stock.low')).toBe(0);
     await move('waste', 100, 'ریخت');                                                                          // zero: "out" (critical)

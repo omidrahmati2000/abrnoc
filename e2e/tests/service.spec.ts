@@ -73,3 +73,21 @@ test('the owner customises the menu categories: rename, add, move, delete an emp
   await expect(first).toBeDisabled();                                                                        // a category with dishes cannot be deleted
   await o.ctx.close();
 });
+
+test.setTimeout(60_000);
+test('ingredients for the guest: "from the recipe" lists the recipe lines, and the eye button hides one from the customer menu', async ({ browser }) => {
+  const o = await signIn(browser, 'owner', DESK);
+  const items = (await (await o.page.request.get('/api/menu', { headers: { 'x-branch-id': (await (await o.page.request.get('/api/auth/me')).json()).branches[0].id } })).json()).items as { id: string; name: string }[];
+  const dish = items.find((i) => i.name === 'قیمه')!;                                                  // seeded in recipe mode with the cooking oil hidden
+  const token = (await (await o.page.request.get('/api/auth/me')).json()).branches[0].qr_token;
+  const guest = async () => ((await (await o.page.request.get(`/api/public/menu/${token}`)).json()).categories as any[]).flatMap((c) => c.items).find((i: any) => i.id === dish.id).details.ingredients as string[];
+  const before = await guest();
+  expect(before).not.toContain('روغن مایع'); expect(before.length).toBeGreaterThan(2);               // the oil is hidden, the rest is shown
+  await o.page.goto('/menu');
+  await o.page.getByRole('row', { name: /^قیمه/ }).getByRole('button', { name: 'ویرایش' }).click();                  // open the editor
+  await o.page.getByRole('button', { name: 'ویرایش جزئیات' }).click();                                  // the dish's detail page fields
+  await expect(o.page.getByRole('radio', { name: 'از روی دستور پخت', checked: true })).toBeAttached();
+  await expect(o.page.getByText('روغن مایع').first()).toBeVisible();                                    // listed, crossed out: hidden from guests
+  await o.page.keyboard.press('Escape');
+  await o.ctx.close();
+});

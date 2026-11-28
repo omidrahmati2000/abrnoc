@@ -195,7 +195,8 @@ export class InventoryService implements InventoryPort {
     if ((b.parLevel !== undefined && Number(b.parLevel) !== Number(cur.par_level)) || (b.active === true && !cur.active)) {
       beforeCommit(x.c, 'par-recheck:' + id, async () => {
         const { rows } = await x.c.query(
-          `SELECT s.branch_id, i.id, i.name, i.unit, i.par_level, s.balance FROM stock_balances s JOIN ingredients i ON i.id = s.ingredient_id WHERE i.id = $1 AND i.active`, [id]);
+          `SELECT b.id AS branch_id, i.id, i.name, i.unit, i.par_level, coalesce(s.balance, 0) AS balance FROM ingredients i CROSS JOIN branches b
+           LEFT JOIN stock_balances s ON s.ingredient_id = i.id AND s.branch_id = b.id WHERE i.id = $1 AND i.active`, [id]);
         for (const r of rows) await this.notify.emit(x, { type: 'stock.level', branchId: r.branch_id, items: [{ id: r.id, name: r.name, unit: r.unit, balance: Number(r.balance), par: Number(r.par_level) }] });
       });
     }

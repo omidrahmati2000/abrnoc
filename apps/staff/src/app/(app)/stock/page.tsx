@@ -44,9 +44,10 @@ export default function StockPage() {
   const [hKind, setHKind] = useState<string | null>(null);
   const [hFrom, setHFrom] = useState('');
   const [hTo, setHTo] = useState('');
+  const [tab, setTab] = useState('balances');                         // the history is read (and re-read) only while its tab is open
   const PAGE = 40;
   const history = useInfiniteQuery({
-    queryKey: ['movements', branchId, hIng, hKind, hFrom, hTo], enabled: canHistory, staleTime: 30_000,          // old movements do not change: no timer that would re-read every page that was scrolled in
+    queryKey: ['movements', branchId, hIng, hKind, hFrom, hTo], enabled: canHistory && tab === 'history', staleTime: 30_000,          // old movements do not change: no timer that would re-read every page that was scrolled in
     initialPageParam: null as { at: string; id: string } | null,
     queryFn: ({ pageParam }) => api<StockMovement[]>(`/stock/movements?limit=${PAGE}${hIng ? `&ingredientId=${hIng}` : ''}${hKind ? `&kind=${hKind}` : ''}${hFrom ? `&from=${hFrom}` : ''}${hTo ? `&to=${hTo}` : ''}${pageParam ? `&before=${encodeURIComponent(pageParam.at)}&beforeId=${pageParam.id}` : ''}`),
     getNextPageParam: (last) => (last.length === PAGE ? { at: last[last.length - 1].at, id: last[last.length - 1].id } : undefined),
@@ -78,7 +79,7 @@ export default function StockPage() {
   return (
     <Stack>
       <Group justify="space-between"><Title order={3}>موجودی انبار</Title><Group gap="xs">{can('ingredient.manage') && <Button leftSection={<IconPlus size={18} />} onClick={() => setNewIng({ name: '', unit: 'g', parLevel: '' })}>ماده جدید</Button>}{low.length > 0 && <Badge component="button" type="button" color="red" size="lg" variant={only ? 'filled' : 'light'} aria-pressed={only} aria-label={`${only ? 'نمایش همهٔ اقلام' : 'فقط اقلام کم‌موجود'} (${formatNumber(low.length)} قلم)`} style={{ cursor: 'pointer' }} onClick={() => setOnly(!only)}>{formatNumber(low.length)} قلم کم‌موجود</Badge>}</Group></Group>
-      <Tabs defaultValue="balances">
+      <Tabs value={tab} onChange={(v) => setTab(v ?? 'balances')}>
         <Tabs.List><Tabs.Tab value="balances">موجودی</Tabs.Tab>{canHistory && <Tabs.Tab value="history">تاریخچه</Tabs.Tab>}</Tabs.List>
         <Tabs.Panel value="balances" pt="sm">
           <TextInput mb="sm" aria-label="جستجوی ماده" placeholder="جستجوی ماده در انبار" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />

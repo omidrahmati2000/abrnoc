@@ -47,11 +47,14 @@ export function CloseSheet({ opened, onClose, total, notReady, busy, onSubmit }:
             ) : (
               <Stack gap="xs">
                 {rows.map((r, i) => (
-                  <Group key={i} gap="xs" align="flex-end" wrap="nowrap">
+                  <Stack key={i} gap={4}>
+                  <Group gap="xs" align="flex-end" wrap="nowrap">
                     <Select w={96} size="md" aria-label="روش" data={METHODS} allowDeselect={false} comboboxProps={{ zIndex: 400 }} value={r.method} onChange={(v) => setRow(i, { method: (v as PayMethod) ?? 'cash' })} />
                     <NumberInput hideControls style={{ flex: 1 }} size="md" inputMode="numeric" aria-label={`مبلغ ${i + 1}`} placeholder="مبلغ" thousandSeparator="٬" min={0} value={r.amount} onChange={(v) => setRow(i, { amount: v })} />
                     {rows.length > 2 && <ActionIcon size={42} variant="subtle" color="red" aria-label="حذف" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><IconTrash size={18} /></ActionIcon>}
                   </Group>
+                  <NumberInput hideControls size="sm" inputMode="numeric" aria-label={`انعام ${i + 1}`} placeholder="انعام این پرداخت (اختیاری)" suffix=" تومان" thousandSeparator="٬" min={0} value={r.tip} onChange={(v) => setRow(i, { tip: v })} />
+                  </Stack>
                 ))}
                 <Group justify="space-between">
                   {rows.length < 6 ? <Button variant="subtle" size="compact-md" leftSection={<IconPlus size={16} />} onClick={() => setRows((rs) => [...rs, { method: 'cash', amount: '', tip: '' }])}>روش دیگر</Button> : <span />}

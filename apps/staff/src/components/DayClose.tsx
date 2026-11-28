@@ -45,7 +45,7 @@ export function DayClose() {
           {r.difference !== 0 ? <Alert color="red" variant="light">اختلاف فروش و دریافتی: {formatToman(r.difference)}</Alert>
             : r.orders > 0 && <Text size="xs" c="teal.8">فروش و دریافتی برابرند.</Text>}
           {r.orders === 0 && <Text size="sm" c="dimmed" ta="center" py="sm">در این روز صورتحسابی بسته نشده است.</Text>}
-          {r.orders > 0 && (
+          {(
             <Card withBorder padding="sm">
               <Text fw={600}>مقایسه با شمارش واقعی</Text>
               <Text size="xs" c="dimmed" mb="xs">این گزارش فقط آنچه صندوق‌دار «ثبت» کرده را نشان می‌دهد، نه پولی که در کشو هست. شمارش خودتان را بنویسید و ثبت کنید؛ اختلاف همراه آن ذخیره می‌شود (ثبت دوباره = اصلاح؛ آخرین شمارش معتبر است و قبلی‌ها در تاریخچه می‌مانند).</Text>

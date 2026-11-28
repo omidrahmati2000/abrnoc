@@ -46,7 +46,7 @@ function flush() {
     }
     else if (m.k === 'kitchen') void client.invalidateQueries({ queryKey: ['kitchen'] });
     else if (m.k === 'stock') for (const k of ['stock', 'movements', 'insights']) refresh(client, k);
-    else if (m.k === 'menu') void client.invalidateQueries({ queryKey: ['menu'] });
+    else if (m.k === 'menu') { void client.invalidateQueries({ queryKey: ['menu'] }); void client.invalidateQueries({ queryKey: ['price-history'] }); }
     else if (m.k === 'notify') void client.invalidateQueries({ queryKey: ['notifications'] });          // a message for THIS person
   }
 }

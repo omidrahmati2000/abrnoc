@@ -34,7 +34,8 @@ export class AuthController {
   }
 
   @Public() @Post('login') @HttpCode(200)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  // 10 sign-ins a minute per address; only a demo/test stack may raise it (LOGIN_RATE_LIMIT), production compose never passes it
+  @Throttle({ default: { limit: Number(process.env.LOGIN_RATE_LIMIT) || 10, ttl: 60_000 } })
   async login(@Body(zp(Login)) b: z.infer<typeof Login>, @Res({ passthrough: true }) res: Response, @Req() req: any) {
     const { rows } = await this.db.pool.query('SELECT * FROM auth_lookup_account($1)', [b.username]);
     const a = rows[0];

@@ -56,6 +56,7 @@ export default function MenuAdminPage() {
       if (id) await api(`/menu/items/${id}`, { method: 'PATCH', body: { ...base, attributes: edit.attributes, ...(can('menu.branding') ? { imageId: edit.imageId, showDetails: edit.showDetails, details: clean(edit.details) } : {}) } });
       else {
         id = (await api<{ id: string }>('/menu/items', { body: base })).id;
+        setEdit((e) => (e ? { ...e, itemId: id } : e));              // if a later step fails, "save" again updates THIS item instead of creating a second one
         await api(`/menu/items/${id}`, { method: 'PATCH', body: { attributes: edit.attributes, ...(edit.imageId || edit.showDetails ? { imageId: edit.imageId, showDetails: edit.showDetails, details: clean(edit.details) } : {}) } });
       }
       const bp = edit.branchPrice === '' ? null : Number(edit.branchPrice);
